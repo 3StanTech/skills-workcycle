@@ -22,8 +22,9 @@ a new session on any host starts the next stage from its paste line alone.
 5. **Next-stage probes only**, read-only, each result dated in the doc:
    - before create-plan: HEAD and `git status --short` of each repo the Verified line names;
    - before implement: `git status --short` and HEAD of the plan's repos, `gh auth status` when the
-     plan uses `gh` (CI waits, PRs; a cloud session pushes with git and has no `gh` login), and the
-     expiry of any test infrastructure it reuses;
+     plan uses `gh` (CI waits, PRs; in a cloud session probe `gh api repos/<owner>/<repo>` instead:
+     its GitHub proxy serves REST for attached repos, fails `gh auth status` and refuses GraphQL
+     such as `gh pr`), and the expiry of any test infrastructure it reuses;
    - before work-audit fix: the findings file's `Recorded at` SHAs still match;
    - phase plans: anything the plan's Environments names.
 

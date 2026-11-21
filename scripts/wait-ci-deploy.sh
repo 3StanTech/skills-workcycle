@@ -2,6 +2,9 @@
 # Bounded wait for CI runs, deploy statuses and app check runs on the pushed commit (full SHA).
 # usage: [NETLIFY_TOKEN_FILE=PATH] wait-ci-deploy.sh [--sha SHA] [--timeout SECONDS] [--repo OWNER/NAME]
 # Exit: 0 success, 1 failure, 2 timeout, 3 none-found (no runs, statuses, checks or Netlify deploy), 4 usage/tool error.
+# Repo: --repo, else the origin remote's github.com URL, else (outside cloud sessions) `gh repo view`.
+# Cloud sessions (CLAUDE_CODE_REMOTE=true) reach GitHub through a proxy that refuses GraphQL, so
+# everything here uses the REST API (`gh run list`, `gh api`) and only for repos attached to the session.
 # Actions runs: `gh run list --commit`; commit statuses (Vercel, Netlify notifications): combined
 # status API; other GitHub Apps: check-runs API, excluding github-actions so Actions count once.
 # Never treats "nothing found" as "still running" or as passing.
@@ -24,7 +27,28 @@ while [ $# -gt 0 ]; do
 done
 command -v gh >/dev/null || { echo "ERROR: gh not found" >&2; exit 4; }
 sha=$(git rev-parse "${sha:-HEAD}") || { echo "ERROR: cannot resolve commit" >&2; exit 4; }
-[ -n "$repo" ] || repo=$(gh repo view --json nameWithOwner -q .nameWithOwner) || { echo "ERROR: cannot resolve repo" >&2; exit 4; }
+# owner/name from a github.com remote URL (https, https with user, scp-style or ssh); prints nothing otherwise
+repo_from_remote() {
+  printf '%s\n' "$1" | sed -nE 's#^(https://([^@/]+@)?github\.com/|git@github\.com:|ssh://git@github\.com/)([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)$#\3#p' \
+    | sed -E 's#\.git$##; s#/$##' | grep -E '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$'
+}
+if [ -z "$repo" ]; then
+  repo=$(repo_from_remote "$(git remote get-url origin 2>/dev/null)") || repo=
+  if [ -z "$repo" ]; then
+    [ "${CLAUDE_CODE_REMOTE:-}" = true ] && { echo "ERROR: cannot read owner/name from the origin remote; pass --repo OWNER/NAME" >&2; exit 4; }
+    repo=$(gh repo view --json nameWithOwner -q .nameWithOwner) || { echo "ERROR: cannot resolve repo" >&2; exit 4; }
+  fi
+fi
+errf=$(mktemp) || exit 4
+trap 'rm -f "$errf"' EXIT
+gh_fail() {  # $1 = what failed; explains the cloud proxy's per-session repo scope
+  if grep -q "is not enabled for this session" "$errf" 2>/dev/null; then
+    echo "ERROR: GitHub access to $repo is not enabled for this session: attach $repo to the cloud session or Project" >&2
+  else
+    cat "$errf" >&2; echo "ERROR: $1 failed" >&2
+  fi
+  exit 4
+}
 case "$timeout" in ''|*[!0-9]*) echo "ERROR: --timeout must be seconds" >&2; exit 4 ;; esac
 
 
@@ -39,17 +63,17 @@ start=$(date +%s)
 elapsed() { echo $(( $(date +%s) - start )); }
 
 runs_state() {  # prints "<n> <pending> <failed>" for Actions runs on the full SHA
-  gh run list --repo "$repo" --commit "$sha" --json status,conclusion \
+  gh run list --repo "$repo" --commit "$sha" --json status,conclusion 2>"$errf" \
     -q '"\(length) \([.[] | select(.status != "completed")] | length) \([.[] | select(.status == "completed" and (.conclusion != "success" and .conclusion != "skipped" and .conclusion != "neutral"))] | length)"'
 }
 status_state() {  # prints "<n> <pending> <failed>" for commit statuses
-  gh api "repos/$repo/commits/$sha/status" \
+  gh api "repos/$repo/commits/$sha/status" 2>"$errf" \
     -q '"\(.statuses | length) \([.statuses[] | select(.state == "pending")] | length) \([.statuses[] | select(.state == "failure" or .state == "error")] | length)"'
 }
 checks_jq='.check_runs[] | select(.app.slug != "github-actions")'
 checks_state() {  # prints "<n> <pending> <failed>" for non-Actions app check runs, all pages
   local rows
-  rows=$(gh api --paginate "repos/$repo/commits/$sha/check-runs?per_page=100" \
+  rows=$(gh api --paginate "repos/$repo/commits/$sha/check-runs?per_page=100" 2>"$errf" \
     -q "$checks_jq"' | "\(.status) \(.conclusion)"') || return 1
   count_checks <<<"$rows"
 }
@@ -91,9 +115,9 @@ netlify_exit() {  # $1 = netlify_get status: 2 is the overall deadline, anything
 }
 
 while :; do
-  r=$(runs_state) || { echo "ERROR: gh run list failed" >&2; exit 4; }
-  s=$(status_state) || { echo "ERROR: gh api status failed" >&2; exit 4; }
-  c=$(checks_state) || { echo "ERROR: gh api check-runs failed" >&2; exit 4; }
+  r=$(runs_state) || gh_fail "gh run list"
+  s=$(status_state) || gh_fail "gh api status"
+  c=$(checks_state) || gh_fail "gh api check-runs"
   read -r rn rp rf <<<"$r"; read -r sn sp sf <<<"$s"; read -r cn cp cf <<<"$c"
   nst= nname= nurl= nmsg=
   if [ "$rn" -eq 0 ] && [ "$sn" -eq 0 ] && [ "$cn" -eq 0 ] && [ -n "$site_id" ]; then

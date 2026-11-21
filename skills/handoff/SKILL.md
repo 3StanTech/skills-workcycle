@@ -55,7 +55,7 @@ Elsewhere in these skills `<handoffs-root>` means the workcycle folder when a ro
    |---|---|
    | Tools and versions | `node -v`, `java -version`, CLI `--version`; supported-engine ranges from their docs |
    | Access | the MCP/CLI can see the target resource (list the project, repo or branch) |
-   | Auth | logged in where needed (`… login:list`, `gh auth status`); never read secrets, only presence |
+   | Auth | logged in where needed (`… login:list`, `gh auth status`; in a cloud session `gh api repos/<owner>/<repo>`, since its GitHub proxy fails `gh auth status` and every GraphQL command such as `gh pr`); never read secrets, only presence |
    | Env traps | frameworks that auto-load env files (`.env.local`, `.env`) that could point at production; plan explicit overrides plus a guard that refuses to run against production |
    | Interactive commands | anything that prompts (logins, `init` wizards) cannot run in an agent shell without a TTY; make it an owner step with an answer sheet |
    | Browser identity | which browser holds the needed sign-ins (the built-in pane has none; Claude in Chrome uses the owner's); the agent never enters passwords |
