@@ -36,8 +36,8 @@ Orchestration-only section.
 ## 1. Understand the plan
 
 1. **Read the plan file fully.** Do not skim — understand every section. A plan path is
-   the resume point: read the plan's Start here and Read first, and do not run `/prime`
-   or a roadmap Resume. When the plan has a **Carried from roadmap** section, open the
+   the resume point: read the plan's Start here and Read first, and do not run a roadmap
+   Resume. When the plan has a **Carried from roadmap** section, open the
    roadmap only at the sections it cites (Locked decisions, Guarantees). That is the
    context budget; do not re-read superseded handoffs or the full explore doc. Re-check
    the plan's Verified line cheaply (each repo's HEAD and `git status --short`, reused test

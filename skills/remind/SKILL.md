@@ -25,7 +25,7 @@ From the user's words, take the **text** (what to remind) and the **when**. Map 
 | User says | `when:` value | Surfaced by |
 |---|---|---|
 | "at the end of this session", "before I close", "at the next /end" | `next close` | `/end`, `handoff` |
-| "next session", "tomorrow when I start" | `next session` | `prime`, the SessionStart hook |
+| "next session", "tomorrow when I start" | `next session` | the SessionStart hook, `roadmap` Resume |
 | "after Phase 2", "when this phase ships" | `end of Phase <N>` | `roadmap` Update when that phase ships or closes |
 | "on Oct 6", "in a week" | `on <YYYY-MM-DD>` (absolute date) | the first checkpoint on or after that date |
 
@@ -56,12 +56,12 @@ Confirm in chat with one line: `Reminder set for <when>, in <file>.`
 
 ## 5. How checkpoints surface reminders
 
-Checkpoint skills (`end`, `handoff`, `prime`, `roadmap`) follow this rule:
+Checkpoint skills (`end`, `handoff`, `roadmap`) and the SessionStart hook follow this rule:
 
 1. Read the reminder section of the file they already open. Never open extra files to look for reminders.
 2. A reminder is **due** when its `when:` matches the checkpoint, or its date is today or earlier.
 3. Show due reminders to the owner in the checkpoint's report, under a `Reminders` heading.
-4. Then delete them from the file. `/end` also records them in the day's `CHANGELOG.md` entry, as `Reminded: <text>`. A `next session` reminder is deleted by the first `/end` after it has been shown. `prime` and `handoff` only show or carry a reminder; they never delete it.
+4. Then delete them from the file. `/end` also records them in the day's `CHANGELOG.md` entry, as `Reminded: <text>`. A `next session` reminder is deleted by the first `/end` after it has been shown. The SessionStart hook and `handoff` only show or carry a reminder; they never delete it.
 
 ## Output
 

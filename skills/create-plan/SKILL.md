@@ -14,7 +14,7 @@ Create a detailed implementation plan that captures full context, rationale, and
 
 **Decision points:** If an interactive question tool (e.g. `AskUserQuestion`) is available, use it with 2–4 prefilled options, recommended option first and labeled "(Recommended)". Otherwise, print the same options as a numbered list in chat, state the recommended number, and wait for a reply. Never proceed past a decision point on an assumption.
 
-**Input:** The requirement to plan — a new command, workflow, structural change, template update, explore doc path, etc. If an explore doc exists at `plans/explore-YYYY-MM-DD-<slug>.md`, read it first and plan from it. An explore doc path is the resume point: start from its Start here and Read first, with no `/prime` or `/handoff`, and re-check its Verified line cheaply (HEAD, `git status --short`, the paths you will plan against); report any mismatch in one line and fold it into the plan's Current State.
+**Input:** The requirement to plan — a new command, workflow, structural change, template update, explore doc path, etc. If an explore doc exists at `plans/explore-YYYY-MM-DD-<slug>.md`, read it first and plan from it. An explore doc path is the resume point: start from its Start here and Read first, with no `/handoff`, and re-check its Verified line cheaply (HEAD, `git status --short`, the paths you will plan against); report any mismatch in one line and fold it into the plan's Current State.
 
 You are writing a **plan**, not implementing. Research thoroughly, reason carefully, then write a comprehensive plan document.
 
@@ -90,7 +90,7 @@ Fill every section of the format below. Replace all placeholders with specific, 
 - **Verified <YYYY-MM-DD HH:MM>:** <repo, branch, HEAD SHA, or "not a git repo"; any server, branch or DB the work reuses, with expiry>
 - **Read first:** <paths and why; "this plan only" when it carries everything>
 - **Next:** `/implement <this path>`
-- No `/prime` or `/handoff` needed. cold-start pass <YYYY-MM-DD>
+- No `/handoff` needed. cold-start pass <YYYY-MM-DD>
 
 ---
 

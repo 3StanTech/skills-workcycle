@@ -15,7 +15,6 @@ The build cycle as agent skills: explore an idea, plan it, implement it, audit t
 | `work-audit` | Audit that auto-fixes clear issues before commit, Light or Full depth |
 | `handoff` | Pause mid-task or stop urgently, resumable on any host; owns the cold-start gate every stage doc passes |
 | `roadmap` | One living `ROADMAP.md` per multi-phase initiative |
-| `prime` | Start a session warm from project state, read-only |
 | `remind` | Park a reminder in an existing project file so it resurfaces later |
 | `end` | Fold the session's decisions into the owning project's `master.md` |
 | `lavish` | Open agent-written HTML in Lavish Editor for annotation (manual: `/lavish`; explore-design opens it itself) |
@@ -127,7 +126,7 @@ standing go: commit and push the stage's work folder after the secret check; nev
 (any extra close steps `/end` should run, with which projects they apply to)
 ```
 
-Sections: `Projects root` (prime, end), `No-project handoffs folder` (handoff, roadmap; default `~/.agents/handoffs/`), `Workcycle root` and `Workcycle folders (overrides)` (every skill and both hooks; optional: one folder holding every project's workcycle files as dated work folders, see the `handoff` skill's Paths; without it the `-handoffs` layout stays), `Workcycle publish` (the cold-start gate's step 8: when the workcycle root is a git repo, a standing go to commit and push each stage's work folder at the end of the stage; without it the skills ask first), `Project rules` (end), `Mocks folders` (explore-design), `work-audit client roots` (work-audit triage), `/end extra steps` (end).
+Sections: `Projects root` (end), `No-project handoffs folder` (handoff, roadmap; default `~/.agents/handoffs/`), `Workcycle root` and `Workcycle folders (overrides)` (every skill and both hooks; optional: one folder holding every project's workcycle files as dated work folders, see the `handoff` skill's Paths; without it the `-handoffs` layout stays), `Workcycle publish` (the cold-start gate's step 8: when the workcycle root is a git repo, a standing go to commit and push each stage's work folder at the end of the stage; without it the skills ask first), `Project rules` (end), `Mocks folders` (explore-design), `work-audit client roots` (work-audit triage), `/end extra steps` (end).
 
 ### 7. Verify
 

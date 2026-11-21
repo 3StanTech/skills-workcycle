@@ -261,6 +261,13 @@ class DocCheck(unittest.TestCase):
         _, out = self.run_check(self.write(doc, "f.md", "audits"))
         self.assertEqual(len(self.warns(out, "prime:")), 1)
 
+    def test_handoff_line_both_wordings_pass(self):
+        for line in ("- No `/handoff` needed. ", "- No `/prime` or `/handoff` needed. "):
+            with self.subTest(line=line):
+                doc = FINDINGS.format(start=start()).replace("- No `/prime` or `/handoff` needed. ", line)
+                _, out = self.run_check(self.write(doc, "f.md", "audits"))
+                self.assertEqual(self.warns(out, "prime:"), [])
+
     def test_closed_doc_skips_gate_checks(self):
         doc = FINDINGS.format(start="").replace("Status: Open", "Status: Closed")
         _, out = self.run_check(self.write(doc, "f.md", "audits"))

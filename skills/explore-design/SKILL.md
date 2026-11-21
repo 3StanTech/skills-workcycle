@@ -115,7 +115,7 @@ Then print the roster guide (installed model IDs and efforts, the stance lines, 
 
 ## Resumability
 
-The mocks folder must survive a session limit with nothing lost (`~/AGENTS.md` → Resumable outputs). Rewrite the README's Start here at every gate in the gate's shape (`~/.agents/skills/handoff/references/cold-start-gate.md`): the goal and the gate reached, a dated Verified line, Read first, the Next paste command, and "No `/prime` or `/handoff` needed"; then run the gate on the README. A fresh session given only the README path continues the round. Mid-gate stops use `/handoff` or `/handoff now`.
+The mocks folder must survive a session limit with nothing lost (`~/AGENTS.md` → Resumable outputs). Rewrite the README's Start here at every gate in the gate's shape (`~/.agents/skills/handoff/references/cold-start-gate.md`): the goal and the gate reached, a dated Verified line, Read first, the Next paste command, and "No `/handoff` needed"; then run the gate on the README. A fresh session given only the README path continues the round. Mid-gate stops use `/handoff` or `/handoff now`.
 
 ## Guardrails
 

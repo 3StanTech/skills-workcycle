@@ -38,7 +38,7 @@ If several active roadmaps match and the user did not name one, ask a decision-p
 | Trigger | Mode |
 |---|---|
 | "start a roadmap", explore or a plan proposes 2+ phases | Create (step 3) |
-| session start, "resume the roadmap", `prime` found one | Resume (step 4) |
+| session start, "resume the roadmap" | Resume (step 4) |
 | a work chunk ended, a plan was written, a phase shipped, the owner decided something | Update (step 5) |
 | "what's left?", "status" | Status (step 6) |
 | the final phase closed and its `/end` fold ran | Close (step 7) |
@@ -76,7 +76,7 @@ The roadmap is the whole reading budget. That is how this skill saves tokens.
 3. **Verify cheaply:** run `python3 ~/.agents/skills/roadmap/scripts/doc_check.py --text --repo <project repo> <ROADMAP.md>`, plus targeted checks for claims you will act on: test-branch expiry dates, deployed SHA, a running server. Never scan the codebase to rebuild context.
 4. **Correct drift before acting.** If git or the checker contradicts the doc (for example HEAD is newer than Last updated, or a plan says Implemented while its row says In progress), fix the roadmap first and tell the owner in one line.
 5. **Show due reminders** from Deferred owner reminders (dates passed, or `next session`).
-6. **Open in `prime`'s agenda format:** at most six state lines (the current phase and its status, one line per drift fixed, one per due reminder, including due lines in `master.md` `## Reminders`), then a decision-point menu of 3 concrete next actions from Resume here, saying who acts and which approval each needs. `/prime` routes here when a roadmap is active, so both entry points open the same way.
+6. **Open with a short agenda:** at most six state lines (the current phase and its status, one line per drift fixed, one per due reminder, including due lines in `master.md` `## Reminders`), then a decision-point menu of 3 concrete next actions from Resume here, saying who acts and which approval each needs.
 
 ## 5. Update (end of a work chunk)
 

@@ -193,7 +193,7 @@ Keep it short enough to check at a glance. Mark every claim as **evidence** or *
 - **Verified YYYY-MM-DD HH:MM:** {repo, branch, HEAD SHA, or "not a git repo"}
 - **Read first:** {paths and why; "this doc only" when it carries everything}
 - **Next:** {the `/create-plan` command; never `/implement`, since an explore doc is not a plan}
-- No `/prime` or `/handoff` needed. cold-start pass {YYYY-MM-DD}
+- No `/handoff` needed. cold-start pass {YYYY-MM-DD}
 
 ---
 

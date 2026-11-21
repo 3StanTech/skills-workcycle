@@ -25,8 +25,8 @@ Finds the drift that makes a doc lie to the next session:
   scratch   a session-scratchpad, /tmp or /private/tmp path (all kinds)
   stamp     no "cold-start pass YYYY-MM-DD" (all kinds but handoffs with an
             Interrupted block)
-  prime     Start here does not say no /prime is needed (explore, plan, pageplan, mocks,
-            findings)
+  prime     Start here does not say no /handoff is needed (the older "No /prime or
+            /handoff needed" also passes; explore, plan, pageplan, mocks, findings)
   plan      a phase row whose status disagrees with its plan's **Status:**
   phase     readiness notes kept for a phase that already shipped
   log       session log not newest-first
@@ -360,10 +360,8 @@ def main():
                 warnings.append("starthere: no 'Next' line")
             elif not BACKTICK.search(nxt.group(0)):
                 warnings.append("starthere: the 'Next' line has no backticked command to paste")
-            if not re.search(r"(?i)\bno\b[\s`*]*/prime\b", start):
-                warnings.append(
-                    "prime: Start here does not say no `/prime` (or `/handoff`) is needed"
-                )
+            if not re.search(r"(?i)\bno\b[\s`*]*/(?:prime|handoff)\b", start):
+                warnings.append("prime: Start here does not say no `/handoff` is needed")
 
     # cold-start stamp
     urgent = any(re.match(r"^#{2,6}\s+interrupted", l, re.I) for l in lines)
