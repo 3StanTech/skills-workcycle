@@ -50,7 +50,13 @@ a new session on any host starts the next stage from its paste line alone.
    or `standing go: commit and push …` in `~/.agents/local/workcycle.md` → `## Workcycle publish` (not in a
    code block; any other `standing go:` value there withholds it) lets it run unasked; on exit 3
    ask the owner ("Push the workcycle docs for <work folder>?") and, on a yes, run the same command
-   with `--owner-approved`. Exit 4 (staged files, pull, push, scope, commit or HEAD-moved problem)
+   with `--owner-approved`. Pass the calling stage's own name (`explore`, `create-plan`,
+   `implement`, `handoff`, `end`, …). An unindented `publish at:` line in that section (for
+   example `publish at: handoff, end`) limits publishing to those stages: any other `--stage` exits 0
+   "deferred" and queues its paths in the root's git dir, and the next publishing stage carries
+   every queued path (with no paths of its own it publishes the queue alone). Cloud sessions
+   ignore the line and always publish; without it every stage publishes. Exit 4 (staged files,
+   an ignored path, an unreadable publish queue, pull, push, scope, commit or HEAD-moved problem)
    and 5 (secret) stop and go to the owner with the script's message. Skip this step when no root is set or the
    root is not a git repo. In a cloud session (`CLAUDE_CODE_REMOTE=true`) never skip it: the VM's
    files do not outlast the session.

@@ -1,5 +1,6 @@
 """Tests for publish_workcycle.py. Run: python3 -m unittest discover -s skills/handoff/tests"""
 
+import importlib.util
 import os
 import shutil
 import subprocess
@@ -22,6 +23,8 @@ class PublishWorkcycle(unittest.TestCase):
         self.tmp = tempfile.mkdtemp()
         self.env = {**os.environ, "HOME": self.tmp, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com",
                     "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com"}
+        for var in ("CLAUDE_CODE_REMOTE", "WORKCYCLE_PUBLISH"):  # the suite also runs inside cloud sessions
+            self.env.pop(var, None)
         self.remote = os.path.join(self.tmp, "remote.git")
         self.root = os.path.join(self.tmp, "Workcycle Files")  # a space, like the real root
         self.git("init", "-q", "--bare", "-b", "main", self.remote, cwd=self.tmp)
@@ -421,6 +424,234 @@ exec "{real}" "$@"
             self.config(publish=text)
             code, out = self.run_script(self.work)
             self.assertEqual(code, 3, (text, out))
+
+    # Cadence (`publish at:`), the deferred-path queue, the cloud override and the push marker.
+
+    def run_stage(self, stage, *args):
+        r = subprocess.run([sys.executable, SCRIPT, "--stage", stage, *args], env=self.env,
+                           capture_output=True, text=True, timeout=30)
+        return r.returncode, r.stdout
+
+    def cadence_config(self, grant=True):
+        go = "standing go: commit and push the stage's work folder after the secret check\n" if grant else ""
+        self.config(publish=go + "publish at: handoff, end")
+
+    def queue(self):
+        """The queued paths, one per deferral line (tokens dropped)."""
+        try:
+            with open(os.path.join(self.root, ".git", "workcycle-publish-queue"), encoding="utf-8") as f:
+                return [l.split("\t", 1)[-1] for l in f.read().splitlines()]
+        except OSError:
+            return []
+
+    def module(self):
+        spec = importlib.util.spec_from_file_location("publish_workcycle_under_test", SCRIPT)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+
+    def test_overlapping_flushes_never_consume_a_later_deferral(self):
+        mod = self.module()
+        path = os.path.join(self.root, ".git", "workcycle-publish-queue")
+        mod.append_queue(path, ["App/a"])
+        snapshot = mod.read_queue(path)  # two flushes both read this line
+        mod.append_queue(path, ["App/a"])  # the same path deferred again while they publish
+        mod.remove_from_queue(path, snapshot)
+        mod.remove_from_queue(path, snapshot)  # the second flush's cleanup
+        self.assertEqual(self.queue(), ["App/a"])  # the later deferral survives both
+        self.assertNotEqual(mod.read_queue(path), snapshot)
+
+    def test_deferral_onto_an_undecodable_queue_stops(self):
+        self.cadence_config()
+        path = os.path.join(self.root, ".git", "workcycle-publish-queue")
+        with open(path, "wb") as f:
+            f.write(b"\xff\xfe broken\n")
+        code, out = self.run_stage("implement", self.work)
+        self.assertEqual(code, 4, out)
+        self.assertIn("publish queue", out)
+        with open(path, "rb") as f:
+            self.assertEqual(f.read(), b"\xff\xfe broken\n")
+
+    def test_publishing_stage_without_paths_publishes_only_the_queue(self):
+        self.cadence_config()
+        self.run_stage("implement", self.work)
+        code, out = self.run_stage("end")
+        self.assertEqual(code, 0, out)
+        self.assertIn("App's Site/2026-11-20-demo/plans/2026-11-20-demo.md", self.remote_files())
+        self.assertEqual(self.queue(), [])
+        code, out = self.run_stage("end")
+        self.assertEqual(code, 0, out)
+        self.assertIn("nothing to publish", out)
+        code, out = self.run_stage("implement")
+        self.assertEqual(code, 0, out)
+        self.assertIn("nothing to defer", out)
+        self.assertEqual(self.queue(), [])
+
+    def test_ignored_path_in_batch_leaves_index_as_found(self):
+        self.config()
+        write(os.path.join(self.root, ".gitignore"), "**/runs/\n")
+        self.commit_all("ignore runs")
+        self.git("push", "-q")
+        plan = os.path.join(self.work, "plans", "2026-11-20-demo.md")
+        ignored = os.path.join(self.work, "runs", "shot.txt")
+        write(ignored, "evidence\n")
+        before = (self.git("ls-files", "-s"), self.git("diff", "--cached", "--name-only"))
+        for extra in (["--dry-run"], []):
+            code, out = self.run_script(*extra, plan, ignored)
+            self.assertEqual(code, 4, (extra, out))
+            self.assertIn("runs", out)
+            self.assertIn("nothing was staged", out)
+            self.assertEqual((self.git("ls-files", "-s"), self.git("diff", "--cached", "--name-only")), before)
+        code, out = self.run_script(plan)  # the corrected batch publishes on the next attempt
+        self.assertEqual(code, 0, out)
+        self.assertIn("App's Site/2026-11-20-demo/plans/2026-11-20-demo.md", self.remote_files())
+
+    def test_stage_outside_publish_at_is_deferred_and_queued(self):
+        self.cadence_config(grant=False)  # deferring sends nothing, so it needs no consent
+        head = self.git("rev-parse", "HEAD")
+        code, out = self.run_stage("implement", self.work)
+        self.assertEqual(code, 0, out)
+        self.assertIn("deferred", out)
+        self.assertEqual(self.git("rev-parse", "HEAD"), head)
+        self.assertEqual(self.remote_files(), ["README.md"])
+        self.assertEqual(self.queue(), ["App's Site/2026-11-20-demo"])
+        self.assertEqual(self.run_stage("implement", "--dry-run", self.work)[0], 0)
+        self.assertEqual(self.queue(), ["App's Site/2026-11-20-demo"])  # deduped; a dry run writes nothing
+
+    def test_publishing_stage_flushes_queue_in_one_commit(self):
+        self.cadence_config()
+        self.assertEqual(self.run_stage("implement", self.work)[0], 0)
+        other = os.path.join(self.root, "Other", "2026-11-21-x")
+        write(os.path.join(other, "notes.md"), "handoff\n")
+        code, out = self.run_stage("handoff", other)
+        self.assertEqual(code, 0, out)
+        self.assertIn("including 1 queued path", out)
+        files = self.remote_files()
+        self.assertIn("App's Site/2026-11-20-demo/plans/2026-11-20-demo.md", files)
+        self.assertIn("Other/2026-11-21-x/notes.md", files)
+        self.assertEqual(self.git("rev-list", "--count", "main", cwd=self.remote), "2")  # init + one publish
+        self.assertEqual(self.queue(), [])
+
+    def test_failed_publish_keeps_the_queue(self):
+        self.cadence_config()
+        self.run_stage("implement", self.work)
+        other = os.path.join(self.root, "Other", "2026-11-21-x")
+        write(os.path.join(other, "notes.md"), "end\n")
+        self.reject_pushes()
+        self.assertEqual(self.run_stage("end", other)[0], 4)
+        self.assertEqual(self.queue(), ["App's Site/2026-11-20-demo"])
+        self.reject_pushes(False)
+        code, out = self.run_stage("end", other)
+        self.assertEqual(code, 0, out)
+        self.assertIn("App's Site/2026-11-20-demo/plans/2026-11-20-demo.md", self.remote_files())
+        self.assertEqual(self.queue(), [])
+
+    def test_path_deferred_again_during_a_flush_stays_queued(self):
+        self.cadence_config()
+        self.run_stage("implement", self.work)
+        # another session defers the same folder while this publish is committing
+        hook = os.path.join(self.root, ".git", "hooks", "pre-commit")
+        write(hook, f"#!/bin/sh\nprintf 'App%ss Site/2026-11-20-demo\\n' \"'\" >> .git/workcycle-publish-queue\n")
+        os.chmod(hook, 0o755)
+        other = os.path.join(self.root, "Other", "2026-11-21-x")
+        write(os.path.join(other, "notes.md"), "handoff\n")
+        code, out = self.run_stage("handoff", other)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.queue(), ["App's Site/2026-11-20-demo"])  # the later deferral survives
+
+    def test_cadence_reads_comments_and_fences_in_order(self):
+        go = "standing go: commit and push the stage's work folder after the secret check\n"
+        for publish in (go + "~~~md\nan example: <!-- publish at: all\n~~~\npublish at: handoff, end",
+                        go + "<!-- publish at: everything -->\nPublish At: `handoff`, `end`",
+                        go + "publish at: handoff\npublish at: end",
+                        go + "<!-- a note --> kept text\npublish at: handoff, end",
+                        # a comment never splices a new key or stage onto a plain setting
+                        go + "publish at: handoff, end\n<!-- n -->publish at: implement",
+                        go + "publish at: handoff, end\npub<!-- n -->lish at: implement",
+                        go + "publish at: handoff, end\n<!--\n-->publish at: implement",
+                        # boundaries still hold on a marked line: a heading ends the section, and a
+                        # `-->` that opens another comment keeps the next line commented
+                        go + "publish at: handoff, end\n## Notes <!-- note -->\npublish at: implement",
+                        go + "publish at: handoff, end\n<!-- first\n--> <!-- second\npublish at: implement\n-->",
+                        # a heading made by stripping a comment never reopens the section
+                        go + "publish at: handoff, end\n## Notes\n<!-- n -->## Workcycle publish\n"
+                             "publish at: implement"):
+            self.config(publish=publish)
+            code, out = self.run_stage("implement", self.work)
+            self.assertEqual(code, 0, (publish, out))
+            self.assertIn("deferred", out, publish)
+        # The setting is off when it is commented out, indented or bulleted, or follows an unclosed
+        # `<!--` (the markers are plain text, backticks included): every stage then publishes.
+        for publish in (go + "<!--\npublish at: handoff, end\n-->",
+                        go + "  publish at: handoff, end",
+                        go + "- publish at: handoff, end",
+                        go + "Prose naming `<!--` opens a comment.\npublish at: handoff, end"):
+            self.config(publish=publish)
+            code, out = self.run_stage("implement", self.work)
+            self.assertEqual(code, 0, (publish, out))
+            self.assertNotIn("deferred", out, publish)
+
+    def test_legacy_tabbed_path_and_rejected_lines(self):
+        self.cadence_config()
+        path = os.path.join(self.root, ".git", "workcycle-publish-queue")
+        tabbed = os.path.join(self.root, "Legacy\tREADME.md")
+        write(os.path.join(tabbed, "x.md"), "x\n")
+        write(path, "Legacy\tREADME.md\n")  # a token-less line whose path holds a tab
+        code, out = self.run_stage("end")
+        self.assertEqual(code, 0, out)
+        self.assertIn('"Legacy\\tREADME.md/x.md"', self.remote_files())  # git quotes a name with a tab
+        self.assertNotIn("including 1 queued path(s) from earlier stages: README.md", out)
+        write(path, "../outside\n")  # the only queued line is invalid
+        code, out = self.run_stage("end")
+        self.assertEqual(code, 0, out)
+        self.assertIn("dropped queued path", out)
+        self.assertEqual(self.queue(), [])  # dropped means removed
+
+    def test_unreadable_queue_stops_without_losing_it(self):
+        self.cadence_config()
+        self.run_stage("implement", self.work)
+        path = os.path.join(self.root, ".git", "workcycle-publish-queue")
+        os.chmod(path, 0)
+        try:
+            for stage in ("implement", "handoff"):
+                code, out = self.run_stage(stage, self.work)
+                self.assertEqual(code, 4, (stage, out))
+                self.assertIn("publish queue", out)
+        finally:
+            os.chmod(path, 0o644)
+        self.assertEqual(self.queue(), ["App's Site/2026-11-20-demo"])
+        self.assertEqual(self.remote_files(), ["README.md"])
+
+    def test_path_with_a_line_break_is_refused(self):
+        self.cadence_config()
+        odd = os.path.join(self.root, "App's Site", "a\nb")
+        write(os.path.join(odd, "x.md"), "x\n")
+        code, out = self.run_stage("implement", odd)
+        self.assertEqual(code, 2, out)
+        self.assertEqual(self.queue(), [])
+
+    def test_cloud_ignores_publish_at(self):
+        self.cadence_config()
+        self.env["CLAUDE_CODE_REMOTE"] = "true"
+        code, out = self.run_stage("implement", self.work)
+        self.assertEqual(code, 0, out)
+        self.assertIn("App's Site/2026-11-20-demo/plans/2026-11-20-demo.md", self.remote_files())
+
+    def test_push_carries_the_marker(self):
+        self.config()
+        hooks = os.path.join(self.tmp, "githooks")
+        write(os.path.join(hooks, "pre-push"), '#!/bin/sh\n[ -n "$WORKCYCLE_PUBLISH" ] || exit 1\n'
+              'while read l s r rs; do [ "$s" = "$WORKCYCLE_PUBLISH" ] || exit 1; done\nexit 0\n')
+        os.chmod(os.path.join(hooks, "pre-push"), 0o755)
+        self.git("config", "core.hooksPath", hooks)
+        code, out = self.run_script(self.work)
+        self.assertEqual(code, 0, out)
+        write(os.path.join(self.root, "Other", "hand.md"), "by hand\n")
+        self.commit_all("hand")
+        hand = subprocess.run(["git", "push", "-q"], cwd=self.root, env=self.env, capture_output=True, text=True)
+        self.assertNotEqual(hand.returncode, 0)
+        self.assertNotIn("Other/hand.md", self.remote_files())
+
 
 if __name__ == "__main__":
     unittest.main()

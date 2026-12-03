@@ -231,23 +231,33 @@ def git_ahead(git_root, roadmap_paths):
     return "Git is ahead of the docs: " + "; ".join(bits) + ". Check before trusting the docs' state."
 
 
+def queued_path(line):
+    """Same rule as publish_workcycle.py: `<32 hex token>\\t<path>`; any other line is the path itself."""
+    head, sep, rest = line.partition("\t")
+    return rest if sep and re.fullmatch(r"[0-9a-f]{32}", head) else line
+
+
 def workcycle_sync(root):
-    """Behind/ahead of upstream for a workcycle root that is its own git work tree."""
-    if not root or not os.path.isdir(os.path.join(root, ".git")):
+    """Behind/ahead of upstream, and paths deferred stages queued, for a workcycle root that is its own git work tree."""
+    if not root or not os.path.exists(os.path.join(root, ".git")):  # a dir, or a gitfile in a linked worktree
         return ""
     try:
         counts = git_out(root, "rev-list", "--left-right", "--count", "HEAD...@{u}").split()
+        queue = git_out(root, "rev-parse", "--git-path", "workcycle-publish-queue")
     except (OSError, subprocess.TimeoutExpired):
         return ""
-    if len(counts) != 2 or counts == ["0", "0"]:
-        return ""
-    ahead, behind = int(counts[0]), int(counts[1])
+    lines = read(os.path.join(root, queue)).splitlines() if queue else []
+    queued = len({queued_path(l) for l in lines if l.strip()})
+    ahead, behind = (int(counts[0]), int(counts[1])) if len(counts) == 2 else (0, 0)
     bits = []
     if behind:
         bits.append(f"{behind} commit(s) behind its upstream as last fetched: pull (git pull --ff-only) before editing stage docs")
     if ahead:
         bits.append(f"{ahead} unpushed commit(s): publish them (cold-start gate step 8)")
-    return f"Workcycle files repo {root}: " + "; ".join(bits) + "."
+    if queued:  # left by stages that `publish at:` defers (publish_workcycle.py)
+        bits.append(f"{queued} path(s) deferred and queued for the next publishing stage "
+                    "(`publish at:` in workcycle.md; /handoff and /end where it reads handoff, end)")
+    return f"Workcycle files repo {root}: " + "; ".join(bits) + "." if bits else ""
 
 
 def due_reminders(master_dir):

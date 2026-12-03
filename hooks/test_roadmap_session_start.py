@@ -256,6 +256,16 @@ class RoadmapSessionStart(unittest.TestCase):
         self.assertIn("Active roadmap:", ctx)
         self.assertNotIn("Workcycle files repo", ctx)
 
+    def test_reports_queued_paths(self):
+        wf = os.path.join(self.tmp, "WF")
+        subprocess.run(["git", "init", "-q", wf], check=True)
+        write(os.path.join(wf, "App", "2026-11-19-demo", "ROADMAP.md"), ROADMAP.format(status="Active"))
+        write(os.path.join(wf, ".git", "workcycle-publish-queue"),
+              f"{'a' * 32}\tApp/2026-11-19-demo\nGeneral/notes\n{'b' * 32}\tApp/2026-11-19-demo\n"
+              "Legacy\tname\n")  # a repeat counts once; a non-token tab line is a path of its own
+        self.config(wf)
+        self.assertIn("3 path(s) deferred and queued for the next publishing stage", self.run_hook(self.repo))
+
     def test_bad_input_never_fails(self):
         r = subprocess.run([sys.executable, SCRIPT], input="not json", capture_output=True, text=True)
         self.assertEqual(r.returncode, 0)

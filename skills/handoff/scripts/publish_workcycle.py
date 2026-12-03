@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Commit and push workcycle docs at the end of a stage (cold-start gate step 8).
 
-Usage: publish_workcycle.py [--stage NAME] [--dry-run] [--owner-approved] PATH [PATH ...]
+Usage: publish_workcycle.py [--stage NAME] [--dry-run] [--owner-approved] [PATH ...]
 
 Each PATH is a work folder or file inside the workcycle root (`## Workcycle root` in
 ~/.agents/local/workcycle.md), which must be the top of a git work tree; the root itself is not a
@@ -12,12 +12,24 @@ section (not indented code, a fenced block or an HTML comment) grants a standing
 `standing go:` line there withholds it. Otherwise the script exits 3 and the skill asks the owner,
 then runs it again with --owner-approved for that one publish.
 
+Cadence: a line `publish at: handoff, end` in the same section limits publishing to those --stage
+values. Any other stage checks its paths, appends them to a queue in the root's git dir
+(`workcycle-publish-queue`, one `<token><TAB><path>` line per deferral, never tracked; a `.lock` file
+beside it serializes writers), prints "deferred" and exits 0 without asking or publishing. The next publishing run adds
+every queued path to its own and, once it exits 0, removes the lines it read (a failure or dry run
+keeps them; a path deferred again meanwhile stays queued). An unreadable queue stops the run (exit 4).
+A publishing stage given no PATH publishes only the queue (nothing queued: exit 0). Without the line every stage publishes; a
+cloud session (CLAUDE_CODE_REMOTE=true) always publishes, since its files do not outlast it.
+
 Steps: refuse unless the upstream remote has exactly one push URL, equal to its fetch URL; refuse
 if anything is already staged in the root (so nothing of the user's is ever swept in or lost);
 pull --ff-only; check each earlier unpushed commit (renames as both paths, merges against each
-parent): it must touch only PATH and pass the secret scan; stage PATH; refuse secrets (names, and
+parent): it must touch only PATH and pass the secret scan; check with `git add --dry-run` that git
+will stage every PATH (an ignored one is refused before anything is staged), then stage PATH,
+unstaging it again on any later failure; refuse secrets (names, and
 every added line of content incl. binary files, read as bytes); `git commit` (the root's commit
-hooks run); push that commit to the upstream branch with an explicit, non-forced refspec; confirm
+hooks run); push that commit to the upstream branch with an explicit, non-forced refspec, with
+WORKCYCLE_PUBLISH set to its SHA so a pre-push hook in the root can refuse hand-written pushes; confirm
 with ls-remote that the remote branch is that commit. A repo with a remote but no upstream (e.g. a
 detached HEAD in a fresh cloud clone) is refused before committing; a repo with no remote commits
 locally (the owner's root may be local-only). A PATH that no longer exists is accepted, after the
@@ -25,16 +37,18 @@ pull, when it is tracked or an unpushed commit touches it (a retry); one git nev
 with a note. The commit itself is checked again (paths and secrets) before it is pushed, since a
 commit hook or another process may have staged more after the scan.
 
-Exit codes: 0 published, committed locally (no remote) or nothing to publish · 2 bad usage or a
+Exit codes: 0 published, committed locally (no remote), deferred or nothing to publish · 2 bad usage or a
 path outside the root · 3 not configured (ask the owner) · 4 pull, push, scope or commit problem,
 or something already staged (ask the owner) · 5 secret found.
 """
 
 import argparse
+import fcntl
 import os
 import re
 import subprocess
 import sys
+import uuid
 
 CONFIG = os.path.join(os.path.expanduser("~"), ".agents", "local", "workcycle.md")
 SECRET_NAME = re.compile(r"(^|/)(\.env(\..*)?|\.secrets-[^/]*/.*|.*\.(pem|key)|.*secret.*|.*api[- ]?key.*)$", re.I)
@@ -48,6 +62,8 @@ ENV = {**os.environ, "GIT_LITERAL_PATHSPECS": "1"}  # a validated path is a path
 # Every diff the scanner reads: user config (color, external diff, textconv, prefixes, renames) must not reshape it.
 DIFF = ["--no-color", "--no-ext-diff", "--no-textconv", "--src-prefix=a/", "--dst-prefix=b/", "--no-renames"]
 GRANT = re.compile(r"(yes\b|commit and push\b)", re.I)
+QUEUE = "workcycle-publish-queue"  # in the root's git dir: paths deferred stages left for the next publish
+MARKER = "WORKCYCLE_PUBLISH"  # set to the pushed SHA on this script's own push, for the root's pre-push hook
 
 
 class Stop(Exception):
@@ -56,12 +72,21 @@ class Stop(Exception):
         self.code = code
 
 
-def section(text, name):
-    """The lines under `## <name>`, up to the next `#`/`##` heading, without fenced code blocks."""
-    out, inside_sec, fence = [], False, None
-    text = re.sub(r"<!--.*?(-->|\Z)", "", text, flags=re.S)  # HTML comments say nothing
+def section(text, name, plain=False):
+    """The lines under `## <name>`, up to the next `#`/`##` heading, without fenced code blocks or HTML
+    comments. Read line by line in document order: inside a fence nothing counts; outside one, `<!--`
+    and `-->` are plain-text markers wherever they stand, backticks included (a settings file should
+    not write them in prose). With plain=True, a line that held any comment marker is dropped whole,
+    so removing a comment can never join text into a new setting."""
+    out, inside_sec, fence, comment = [], False, None, False
     for line in text.splitlines():
-        if fence:
+        marked = "<!--" in line or "-->" in line  # boundaries are always tracked; plain only filters output
+        if comment:  # inside an HTML comment until the first `-->`
+            end = line.find("-->")
+            if end < 0:
+                continue
+            comment, line = False, line[end + 3:]
+        elif fence:
             if re.fullmatch(rf"[ \t]*{re.escape(fence[0])}{{{len(fence)},}}[ \t]*", line):
                 fence = None  # a closing fence carries no info string
             continue
@@ -69,10 +94,18 @@ def section(text, name):
         if m:
             fence = m.group(1)
             continue
+        while "<!--" in line:
+            start = line.find("<!--")
+            end = line.find("-->", start + 4)
+            if end < 0:
+                comment, line = True, line[:start]
+                break
+            line = line[:start] + line[end + 3:]
         if re.match(r"#{1,2}[ \t]", line):
-            inside_sec = re.fullmatch(rf"## {re.escape(name)}[ \t]*", line) is not None
+            # any heading ends the section; in plain mode only an unmarked source heading opens it
+            inside_sec = re.fullmatch(rf"## {re.escape(name)}[ \t]*", line) is not None and not (plain and marked)
         elif inside_sec:
-            out.append(line)
+            out.append("" if plain and marked else line)
     return "\n".join(out)
 
 
@@ -83,20 +116,116 @@ def granted_by(text):
     return bool(values) and all(GRANT.match(v) for v in values)
 
 
-def load():
+def read_config():
     try:
         with open(CONFIG, encoding="utf-8") as f:
-            text = f.read()
+            return f.read()
     except OSError:
+        return None
+
+
+def load(text=None):
+    """(root, granted). cloud-config's cloud_setup.py imports this and calls it without arguments."""
+    if text is None:
+        text = read_config()
+    if text is None:
         return None, False
     m = re.search(r"`([^`]*)`", section(text, "Workcycle root"))
     root = os.path.realpath(os.path.expanduser(m.group(1).strip())) if m and m.group(1).strip() else None
     return root, granted_by(text)
 
 
-def git(root, *args, check=False):
+def cadence(text):
+    """The stages named on `publish at:` lines in the publish section, or None: every stage publishes.
+    Only a plain source line that starts with `publish at:` counts (no indent, no list bullet, no
+    comment marker anywhere on it); a line inside a fence or an HTML comment never does."""
+    stages = set()
+    for v in re.findall(r"^publish at:(.*)$", section(text or "", "Workcycle publish", plain=True), re.M | re.I):
+        stages.update(s.lower() for s in re.split(r"[\s,`]+", v) if s)
+    return stages or None
+
+
+def queue_path(root):
+    """The deferred-path queue: inside the root's git dir, so it is never tracked and outlives the session."""
+    p = git(root, "rev-parse", "--git-path", QUEUE).stdout.strip()
+    return p if os.path.isabs(p) else os.path.join(root, p)
+
+
+class QueueLock:
+    """Exclusive lock beside the queue: deferring appends and flushing removals never interleave."""
+    def __init__(self, path):
+        self.path = path + ".lock"
+
+    def __enter__(self):
+        self.f = open(self.path, "a")
+        fcntl.flock(self.f, fcntl.LOCK_EX)
+        return self
+
+    def __exit__(self, *exc):
+        fcntl.flock(self.f, fcntl.LOCK_UN)
+        self.f.close()
+
+
+def queued_path(line):
+    """A queue line is `<32 hex token>\\t<path>`; any other line (written before tokens) is the path itself."""
+    head, sep, rest = line.partition("\t")
+    return rest if sep and re.fullmatch(r"[0-9a-f]{32}", head) else line
+
+
+def read_queue(path):
+    """Every queued line, each one deferral with its own token. A missing queue is empty; an unreadable
+    or undecodable one stops the run, so pending work is never mistaken for none."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            return [l.rstrip("\n") for l in f if l.strip()]
+    except FileNotFoundError:
+        return []
+    except (OSError, UnicodeDecodeError) as e:
+        raise Stop(4, f"not published: cannot read the publish queue {path} ({e}); nothing changed. Fix it, "
+                      "then run this again")
+
+
+def append_queue(path, entries):
+    """Queue each path as a new line with a fresh token, after checking the queue is readable."""
+    try:
+        with QueueLock(path):
+            read_queue(path)  # refuses an unreadable or undecodable queue instead of appending to it
+            with open(path, "a", encoding="utf-8") as f:
+                f.write("".join(f"{uuid.uuid4().hex}\t{e}\n" for e in entries))
+    except OSError as e:
+        raise Stop(4, f"not deferred: cannot write the publish queue {path} ({e}); nothing changed")
+
+
+def remove_from_queue(path, flushed):
+    """Remove exactly the lines this publish read. Every deferral has its own token, so a path queued
+    again meanwhile, or a line another flush already removed, is never consumed twice. Runs after a
+    successful publish, so a failure here only warns: the lines stay and the next publish finds
+    nothing new in them."""
+    try:
+        _remove(path, flushed)
+    except (OSError, Stop) as e:
+        say(f"warning: published, but could not update the publish queue {path}: {e}")
+
+
+def _remove(path, flushed):
+    with QueueLock(path):
+        left = read_queue(path)
+        for e in flushed:
+            if e in left:
+                left.remove(e)
+        if not left:
+            if os.path.exists(path):
+                os.remove(path)
+            return
+        tmp = f"{path}.{os.getpid()}.tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write("".join(e + "\n" for e in left))
+        os.replace(tmp, path)
+
+
+def git(root, *args, check=False, env=None):
     r = subprocess.run(["git", "-C", root, *args], capture_output=True, text=True, encoding="utf-8",
-                       errors="replace", env=ENV)
+                       errors="replace", env=env or ENV)
     if check and r.returncode != 0:
         raise Stop(4, f"git {args[0]} failed: " + (r.stderr or r.stdout).strip())
     return r
@@ -196,8 +325,13 @@ def publish(a, root, rel):
     rel = known
     present = [r for r in rel if os.path.lexists(os.path.join(root, r))
                or git(root, "ls-files", "--error-unmatch", "--", r).returncode == 0]
-    if present:
-        git(root, "add", "-A", "--", *present, check=True)
+    if present:  # a dry run stages nothing, so a path git would refuse (an ignored one) never half-stages a batch
+        pre = git(root, "add", "--dry-run", "-A", "--", *present)
+        if pre.returncode != 0:
+            why = " ".join(l.strip() for l in (pre.stderr or pre.stdout).splitlines()
+                           if l.strip() and not l.startswith("hint:"))
+            raise Stop(4, f"not published: git would not stage this batch ({why}); nothing was staged. Fix or drop "
+                          "that path (an ignored path cannot be published), then run this again")
     cached = ["diff", "--cached"] + (["HEAD"] if has_head else [])
     def unstage():
         r = git(root, "reset", "-q", "--", *present) if has_head else \
@@ -206,6 +340,8 @@ def publish(a, root, rel):
             say(f"warning: could not unstage {', '.join(present)} (run `git restore --staged` on them in the root "
                 f"before the next publish): {(r.stderr or r.stdout).strip()}")
     try:
+        if present:
+            git(root, "add", "-A", "--", *present, check=True)
         changed = names(root, *cached)
         if changed:
             secret_check(root, cached, changed)
@@ -249,7 +385,9 @@ def publish(a, root, rel):
     if not remotes:
         say(f"committed {short} ({len(changed)} file(s)); the repo has no remote, so nothing to push")
         return 0
-    push = git(root, "push", "--quiet", "--no-follow-tags", "--recurse-submodules=no", remote, f"{sha}:{merge}")
+    # The marker lets a pre-push hook in the root tell this push from a hand-written one.
+    push = git(root, "push", "--quiet", "--no-follow-tags", "--recurse-submodules=no", remote, f"{sha}:{merge}",
+               env={**ENV, MARKER: sha})
     if push.returncode != 0:
         raise Stop(4, f"committed {short} but push failed; run this again once fixed, or ask the owner:\n"
                       + (push.stderr or push.stdout).strip())
@@ -267,14 +405,18 @@ def main(argv=None):
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--owner-approved", action="store_true",
                     help="the owner approved this one publish in chat (no standing go configured)")
-    ap.add_argument("paths", nargs="+")
+    ap.add_argument("paths", nargs="*", help="none: publish only what earlier stages deferred")
     a = ap.parse_args(argv)
 
-    root, granted = load()
+    text = read_config()  # one read: root, consent and cadence come from the same snapshot
+    root, granted = load(text) if text is not None else (None, False)
     if not root:
         say("no workcycle root configured; nothing to publish")
         return 3
-    if not (granted or a.owner_approved):
+    stages = cadence(text)
+    deferred = (stages is not None and a.stage.lower() not in stages
+                and os.environ.get("CLAUDE_CODE_REMOTE") != "true")  # a cloud VM's files do not outlast it
+    if not (deferred or granted or a.owner_approved):  # deferring sends nothing anywhere, so it needs no consent
         say("no standing go in workcycle.md → Workcycle publish; ask the owner, then rerun with --owner-approved")
         return 3
     top = git(root, "rev-parse", "--show-toplevel")
@@ -291,13 +433,50 @@ def main(argv=None):
         if not real.startswith(root + os.sep):
             say(f"refusing a path outside the workcycle root: {p}")
             return 2
+        if any(c in real for c in "\n\r\t"):
+            say(f"refusing a path with a line break or tab (the publish queue holds one path per line): {p!r}")
+            return 2
         rel.append(os.path.relpath(real, root))
 
+    when = " or ".join(sorted(stages)) if stages else ""
+    qpath = queue_path(root)
     try:
-        return publish(a, root, rel)
+        if deferred:
+            if not rel:
+                say("nothing to defer: no paths given")
+                return 0
+            if a.dry_run:
+                say(f"dry run: would defer {', '.join(rel)} to the next {when} publish (publish at: in workcycle.md)")
+                return 0
+            append_queue(qpath, list(dict.fromkeys(rel)))
+            say(f"deferred {', '.join(rel)}: kept local and queued; the next {when} publish carries it "
+                "(publish at: in workcycle.md)")
+            return 0
+
+        snapshot = read_queue(qpath)  # what earlier stages deferred rides along on this publish
+        queued, rejected = [], []
+        for line in snapshot:
+            r = queued_path(line)
+            real = os.path.realpath(os.path.join(root, r))
+            if real == root or not real.startswith(root + os.sep):
+                say(f"dropped queued path {r}: not inside the workcycle root")
+                rejected.append(line)
+            elif r not in rel and r not in queued:
+                queued.append(r)
+        if queued:
+            say(f"including {len(queued)} queued path(s) from earlier stages: {', '.join(queued)}")
+        if not rel and not queued:
+            if rejected and not a.dry_run:
+                remove_from_queue(qpath, rejected)  # a dropped line leaves the queue, as reported
+            say("nothing to publish: no paths given and nothing valid queued")
+            return 0
+        code = publish(a, root, rel + queued)
+        if code == 0 and not a.dry_run and snapshot:
+            remove_from_queue(qpath, snapshot)  # only what this run read; later deferrals stay queued
+        return code
     except Stop as e:
         say(str(e))
-        return e.code
+        return e.code  # a failed publish leaves the queue as it was, so the next publish retries it
 
 
 if __name__ == "__main__":

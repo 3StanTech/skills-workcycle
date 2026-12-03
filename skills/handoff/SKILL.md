@@ -67,8 +67,9 @@ Elsewhere in these skills `<handoffs-root>` means the workcycle folder when a ro
 7. **Align and hand over.**
    - The roadmap's Resume here, any handoff pointer and the doc say the same thing.
    - Carry due reminders: copy any `next close` line from `master.md` → `## Reminders` into Open questions and show it in the reply (leave it; `/end` clears it).
+   - **Gate log** (when `~/.agents/local/workcycle.md` has a `## Context upkeep` section), before the doc check so the check sees the folded docs: fold the project's `gate-log.md` (beside its actual `master.md`) rows after its last `fold` row into `master.md`, `CHANGELOG.md`, the governing `ROADMAP.md` and any stale README Start here, as that section says; append the fold row.
    - Gate step 6: `python3 ~/.agents/skills/roadmap/scripts/doc_check.py --text [--kind <kind>] [--repo <repo>] <file>`. Fix every ERROR; fix each WARN or say why it stays. Then note "cold-start pass <YYYY-MM-DD>" in Start here (the handoff file's header for a handoff).
-   - Gate step 8 (publish) last, once the stamp is written.
+   - Gate step 8 (publish) last, once the stamp is written, as `--stage handoff`, naming the owning doc's work folder plus each folded file whose resolved path is inside the workcycle root (files outside it, such as a `master.md` kept in a repo and its `gate-log.md`, stay local; naming one makes the script refuse the whole publish; with nothing inside it, give no paths and the script publishes only what earlier stages deferred). With a `publish at:` setting it also carries every path earlier stages deferred.
    - Reply with three lines: the path, the most important next action, and the paste line `resume from <path>`.
 
 ## 3. Urgent mode (`/handoff now`)
@@ -78,7 +79,7 @@ Order is set by what is lost first. Do these in strict order.
 1. **One write first, within the first minute:** an `## Interrupted <YYYY-MM-DD HH:MM> (urgent stop)` block at the top of the owning doc's Start here, or a handoff file when nothing owns the work (template block). It holds the goal, what was in flight (`file:line`, uncommitted edits, the half-done step), the single next action, the paste line, and `Unverified (urgent stop): §2 steps 4–7`, so the block is complete at any moment.
 2. **Copy scratch secrets and scripts out** in one command (secrets to the secret folder, §2 step 2, ignore check included).
 3. **Stop or record running things** (§2 step 3). Never kill a helper mid-write without recording what it was writing.
-4. **Snapshot git state into the block** (branch, HEAD, dirty files). Never commit or push a product repo. Then publish the workcycle docs once (gate step 8): the early recovery copy, and the only way the block survives a cloud session.
+4. **Snapshot git state into the block** (branch, HEAD, dirty files). Never commit or push a product repo. Then publish the workcycle docs once (gate step 8, `--stage handoff`, which also carries deferred paths): the early recovery copy, and the only way the block survives a cloud session. Skip the gate-log fold; its rows wait for the next fold.
 5. **If time remains,** run §2 steps 4–6 and step 7's alignment and doc check (not its publish or reply), removing each step from `Unverified (urgent stop)` once done. When none is left, publish a second, final time and reply as §2 step 7 says; otherwise the early copy stands and the resume session runs whatever stays listed first.
 
 ## 4. Resume
