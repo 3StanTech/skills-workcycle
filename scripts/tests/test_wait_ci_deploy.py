@@ -10,6 +10,7 @@ import os
 import shutil
 import subprocess
 import tempfile
+import time
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -21,6 +22,11 @@ case "$*" in
   "repo view"*) echo "fallback/repo"; exit 0 ;;
 esac
 if [ -n "$GH_FAIL" ]; then echo "$GH_FAIL" >&2; exit 1; fi
+# a stalled request: exec, so the deadline kills the sleeper itself, as it would the single-process gh
+if [ -n "$GH_SLEEP" ]; then exec sleep "$GH_SLEEP"; fi
+case "$*" in *"name,conclusion,url"*)
+  if [ -n "$GH_FAIL_SUMMARY" ]; then echo "$GH_FAIL_SUMMARY" >&2; exit 1; fi ;;
+esac
 case "$*" in
   "run list"*"status,conclusion"*) echo "$GH_RUNS" ;;
   "run list"*) echo "  run test: done https://example.invalid/run" ;;
@@ -103,6 +109,20 @@ class WaitCiDeploy(unittest.TestCase):
         r, _ = self.run_script("https://github.com/Owner/Repo", GH_RUNS="1 0 1")
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertIn("RESULT failure", r.stdout)
+
+    def test_stalled_gh_call_ends_at_the_timeout(self):
+        start = time.monotonic()
+        r, _ = self.run_script("https://github.com/Owner/Repo", "--timeout", "2", GH_SLEEP="30")
+        self.assertLess(time.monotonic() - start, 10)
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("RESULT timeout", r.stdout)
+
+    def test_summary_failure_is_not_a_success(self):
+        r, _ = self.run_script("https://github.com/Owner/Repo", CLAUDE_CODE_REMOTE="true",
+                               GH_FAIL_SUMMARY="HTTP 403: GitHub access to this repository is not enabled for this session.")
+        self.assertEqual(r.returncode, 4, r.stdout + r.stderr)
+        self.assertNotIn("RESULT success", r.stdout)
+        self.assertIn("attach Owner/Repo to the cloud session or Project", r.stderr)
 
 
 if __name__ == "__main__":

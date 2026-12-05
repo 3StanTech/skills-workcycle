@@ -9,7 +9,7 @@
 # status API; other GitHub Apps: check-runs API, excluding github-actions so Actions count once.
 # Never treats "nothing found" as "still running" or as passing.
 # Netlify: for a repo mapped in netlify-sites.json (~/.agents/scripts/netlify-sites.json, kept out of the
-# repo) and only while GitHub shows nothing, the production deploy for the full SHA is read from the Netlify deploys API with the token
+# repo; each key spelled exactly as the resolved owner/name, e.g. as the origin URL spells it) and only while GitHub shows nothing, the production deploy for the full SHA is read from the Netlify deploys API with the token
 # in ${NETLIFY_TOKEN_FILE:-~/.agents/secrets/netlify-token}: ready success, error failure, else pending.
 set -uo pipefail
 
@@ -25,7 +25,20 @@ while [ $# -gt 0 ]; do
     *) usage_error "unknown argument: $1" ;;
   esac
 done
+case "$timeout" in ''|*[!0-9]*) echo "ERROR: --timeout must be seconds" >&2; exit 4 ;; esac
+timeout=$(( 10#$timeout ))  # decimal, so 08 is 8
+start=$(date +%s)
+elapsed() { echo $(( $(date +%s) - start )); }
 command -v gh >/dev/null || { echo "ERROR: gh not found" >&2; exit 4; }
+command -v timeout >/dev/null || { echo "ERROR: timeout not found (coreutils)" >&2; exit 4; }
+# Runs "$@" within what is left of the --timeout budget, so a stalled gh request cannot outlive it:
+# timeout(1) sends TERM at the deadline and KILL 2 s later. Returns 124 when the budget ran out.
+bounded() {
+  local left=$(( timeout - $(elapsed) )) rc
+  [ "$left" -gt 0 ] || return 124
+  timeout -k 2 "$left" "$@"; rc=$?
+  case "$rc" in 124|137) return 124 ;; *) return "$rc" ;; esac
+}
 sha=$(git rev-parse "${sha:-HEAD}") || { echo "ERROR: cannot resolve commit" >&2; exit 4; }
 # owner/name from a github.com remote URL (https, https with user, scp-style or ssh); prints nothing otherwise
 repo_from_remote() {
@@ -36,22 +49,23 @@ if [ -z "$repo" ]; then
   repo=$(repo_from_remote "$(git remote get-url origin 2>/dev/null)") || repo=
   if [ -z "$repo" ]; then
     [ "${CLAUDE_CODE_REMOTE:-}" = true ] && { echo "ERROR: cannot read owner/name from the origin remote; pass --repo OWNER/NAME" >&2; exit 4; }
-    repo=$(gh repo view --json nameWithOwner -q .nameWithOwner) || { echo "ERROR: cannot resolve repo" >&2; exit 4; }
+    repo=$(bounded gh repo view --json nameWithOwner -q .nameWithOwner) || {
+      [ $? -eq 124 ] && { echo "RESULT timeout after $(elapsed)s (gh repo view reached the ${timeout}s deadline)"; exit 2; }
+      echo "ERROR: cannot resolve repo" >&2; exit 4; }
   fi
 fi
 errf=$(mktemp) || exit 4
 trap 'rm -f "$errf"' EXIT
-gh_fail() {  # $1 = what failed; explains the cloud proxy's per-session repo scope
-  if grep -q "is not enabled for this session" "$errf" 2>/dev/null; then
+gh_fail() {  # $1 = what failed, $2 = its status (124: the --timeout budget ran out); explains the cloud proxy's per-session repo scope
+  if [ "${2:-1}" -eq 124 ]; then
+    echo "RESULT timeout after $(elapsed)s ($1 reached the ${timeout}s deadline)"; exit 2
+  elif grep -q "is not enabled for this session" "$errf" 2>/dev/null; then
     echo "ERROR: GitHub access to $repo is not enabled for this session: attach $repo to the cloud session or Project" >&2
   else
     cat "$errf" >&2; echo "ERROR: $1 failed" >&2
   fi
   exit 4
 }
-case "$timeout" in ''|*[!0-9]*) echo "ERROR: --timeout must be seconds" >&2; exit 4 ;; esac
-
-
 map_file="$HOME/.agents/scripts/netlify-sites.json" site_id=
 if [ -f "$map_file" ]; then
   command -v jq >/dev/null || { echo "ERROR: jq not found (needed for $map_file)" >&2; exit 4; }
@@ -59,22 +73,20 @@ if [ -f "$map_file" ]; then
 fi
 
 echo "commit $repo@${sha:0:7} (full $sha), timeout ${timeout}s${site_id:+, netlify site $site_id}"
-start=$(date +%s)
-elapsed() { echo $(( $(date +%s) - start )); }
 
 runs_state() {  # prints "<n> <pending> <failed>" for Actions runs on the full SHA
-  gh run list --repo "$repo" --commit "$sha" --json status,conclusion 2>"$errf" \
+  bounded gh run list --repo "$repo" --commit "$sha" --json status,conclusion 2>"$errf" \
     -q '"\(length) \([.[] | select(.status != "completed")] | length) \([.[] | select(.status == "completed" and (.conclusion != "success" and .conclusion != "skipped" and .conclusion != "neutral"))] | length)"'
 }
 status_state() {  # prints "<n> <pending> <failed>" for commit statuses
-  gh api "repos/$repo/commits/$sha/status" 2>"$errf" \
+  bounded gh api "repos/$repo/commits/$sha/status" 2>"$errf" \
     -q '"\(.statuses | length) \([.statuses[] | select(.state == "pending")] | length) \([.statuses[] | select(.state == "failure" or .state == "error")] | length)"'
 }
 checks_jq='.check_runs[] | select(.app.slug != "github-actions")'
 checks_state() {  # prints "<n> <pending> <failed>" for non-Actions app check runs, all pages
   local rows
-  rows=$(gh api --paginate "repos/$repo/commits/$sha/check-runs?per_page=100" 2>"$errf" \
-    -q "$checks_jq"' | "\(.status) \(.conclusion)"') || return 1
+  rows=$(bounded gh api --paginate "repos/$repo/commits/$sha/check-runs?per_page=100" 2>"$errf" \
+    -q "$checks_jq"' | "\(.status) \(.conclusion)"') || return
   count_checks <<<"$rows"
 }
 # Newest production deploy for the full SHA as "<state> <site name> <url>"; nothing when none matches.
@@ -115,9 +127,9 @@ netlify_exit() {  # $1 = netlify_get status: 2 is the overall deadline, anything
 }
 
 while :; do
-  r=$(runs_state) || gh_fail "gh run list"
-  s=$(status_state) || gh_fail "gh api status"
-  c=$(checks_state) || gh_fail "gh api check-runs"
+  r=$(runs_state) || gh_fail "gh run list" $?
+  s=$(status_state) || gh_fail "gh api status" $?
+  c=$(checks_state) || gh_fail "gh api check-runs" $?
   read -r rn rp rf <<<"$r"; read -r sn sp sf <<<"$s"; read -r cn cp cf <<<"$c"
   nst= nname= nurl= nmsg=
   if [ "$rn" -eq 0 ] && [ "$sn" -eq 0 ] && [ "$cn" -eq 0 ] && [ -n "$site_id" ]; then
@@ -139,12 +151,17 @@ while :; do
   fi
   if [ "$t" -ge "$timeout" ]; then echo "RESULT timeout after ${t}s (runs $rn pending $rp; statuses $sn pending $sp; checks $cn pending $cp$nmsg)"; exit 2; fi
   echo "  ${t}s: runs $rn (pending $rp), statuses $sn (pending $sp), checks $cn (pending $cp)$nmsg"
-  sleep "$step"
+  sleep $(( timeout - t < step ? timeout - t : step ))  # never past the deadline
 done
 
-gh run list --repo "$repo" --commit "$sha" --json name,conclusion,url -q '.[] | "  run \(.name): \(.conclusion) \(.url)"'
-gh api "repos/$repo/commits/$sha/status" -q '.statuses[] | "  status \(.context): \(.state) \(.target_url // "")"'
-gh api --paginate "repos/$repo/commits/$sha/check-runs?per_page=100" -q "$checks_jq"' | "  check \(.app.slug)/\(.name): \(.conclusion) \(.details_url // .html_url // "")"'
+# Details for the report, under the same deadline and error handling as the polling calls.
+bounded gh run list --repo "$repo" --commit "$sha" --json name,conclusion,url 2>"$errf" \
+  -q '.[] | "  run \(.name): \(.conclusion) \(.url)"' || gh_fail "gh run list" $?
+bounded gh api "repos/$repo/commits/$sha/status" 2>"$errf" \
+  -q '.statuses[] | "  status \(.context): \(.state) \(.target_url // "")"' || gh_fail "gh api status" $?
+bounded gh api --paginate "repos/$repo/commits/$sha/check-runs?per_page=100" 2>"$errf" \
+  -q "$checks_jq"' | "  check \(.app.slug)/\(.name): \(.conclusion) \(.details_url // .html_url // "")"' \
+  || gh_fail "gh api check-runs" $?
 [ -z "$nst" ] || echo "  netlify $nname: $nst $nurl"
 if [ "$rf" -gt 0 ] || [ "$sf" -gt 0 ] || [ "$cf" -gt 0 ] || [ "$nst" = error ]; then echo "RESULT failure after $(elapsed)s"; exit 1; fi
 echo "RESULT success after $(elapsed)s (runs $rn, statuses $sn, checks $cn${nst:+, netlify 1})"

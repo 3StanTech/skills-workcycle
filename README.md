@@ -19,6 +19,8 @@ The build cycle as agent skills: explore an idea, plan it, implement it, audit t
 | `end` | Fold the session's decisions into the owning project's `master.md` |
 | `lavish` | Open agent-written HTML in Lavish Editor for annotation (manual: `/lavish`; explore-design opens it itself) |
 
+`/prime` was retired in 2026-11: the SessionStart hook surfaces open work and a roadmap's Resume here says what is next. Stage docs now say "No `/handoff` needed"; `doc_check.py` still accepts the old "No `/prime` or `/handoff` needed".
+
 Hooks (`hooks/`) and `scripts/wait-ci-deploy.sh` (bounded wait for CI and deploy after a push) ship with it.
 
 ## Setup
@@ -168,13 +170,13 @@ A cloud session reads nothing from your machine's `~/.claude` or `~/.agents`. Wh
 3. **Gate every hook on `CLAUDE_CODE_REMOTE=true`**: personal plugins also install on your own machine, where these hooks are already registered.
 4. **Attach the repo that holds your `Workcycle root`** (when it is a git repo) to each Project, so stage docs are readable there; the cold-start gate's publish step pushes them back. The cloud may reuse a cached clone with a **detached HEAD and stale `main`/`origin/main`**, so have the setup put it on its default branch before any stage runs: HEAD behind or at `origin/main` → attach; HEAD newer than stale refs → fetch, then attach; the fetch fails → attach anyway (whether HEAD is on origin is unknown; say so in a note: ahead/behind is wrong until the first publish pulls, and that publish refuses any commit outside its paths); the fetch succeeds and shows HEAD holds a commit that is not on origin → leave it detached, and the publish step refuses (exit 4) until the owner sorts it out.
 
-Lavish and the audit stage stay on your machine: in a cloud session they hand off (`explore-design` → Lavish review → Cloud sessions; `work-audit` → Cloud sessions). In cloud sessions `gh` works over the REST API for the repos attached to the session (the GitHub proxy refuses GraphQL, so `gh pr`, `gh issue` and `gh repo view` fail; use the session's built-in GitHub tools for PRs); `scripts/wait-ci-deploy.sh` takes the repo from the origin remote and runs there too. Skills whose frontmatter sets `disable-model-invocation` (for example `remind`) stay slash-command only, as on your machine.
+Lavish and the audit stage stay on your machine: in a cloud session they hand off (`explore-design` → Lavish review → Cloud sessions; `work-audit` → Cloud sessions). In cloud sessions `gh` works over the REST API for the repos attached to the session (the GitHub proxy refuses GraphQL, so `gh pr`, `gh issue` and `gh repo view` fail; open a PR with the session's built-in GitHub tools when it has them, else over REST: `gh api` POST to `repos/<owner>/<repo>/pulls` with the fields `head` (the branch), `base` (the default branch), `title`, `body` and `draft=true`); `scripts/wait-ci-deploy.sh` takes the repo from the origin remote and runs there too. Skills whose frontmatter sets `disable-model-invocation` (for example `remind`) stay slash-command only, as on your machine.
 
 ## Dependencies
 
 - Python 3 and git.
 - `skills-orchestration` is optional. Without it, the Orchestration sections of `create-plan` and `implement` do not apply, `implement` runs single-agent in the session (Chillin semantics, no helpers, no tier resolution), and the create-plan hook skips launch detection.
-- `scripts/wait-ci-deploy.sh` needs `gh`, and `jq` for the Netlify check.
+- `scripts/wait-ci-deploy.sh` needs `gh`, `timeout` (coreutils; it bounds every `gh` call by `--timeout`), and `jq` for the Netlify check.
 - `explore-design` (refine step and decision pages) and `create-plan` decision pages need Node.js: they run the Lavish review tool with `npx -y lavish-axi@0.1.97` (pinned; bump every call site and `skills/lavish/NOTICE` together). The `/lavish` command is included as `skills/lavish`, adapted from Kun Chen's skill (see Credits and `skills/lavish/NOTICE`).
 
 ## Not in this repo
