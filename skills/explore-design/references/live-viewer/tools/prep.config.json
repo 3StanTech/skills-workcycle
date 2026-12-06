@@ -1,4 +1,6 @@
 {
+  "_why": "bundle: the demo's ES module route (replace it with your own modules or remove it). Prep finds every page itself and leaves out the review-<x>.html entries listed in tools/review-pages.manifest.json (written by tools/review-pages.mjs); reviewPages names the pages in subfolders that get such an entry. A folder with entries but no current manifest: run review-pages.mjs before prep (see live-viewer.md, Tools). Add \"pages\" globs only to narrow what prep converts.",
+  "reviewPages": ["*/index.html"],
   "bundle": {
     "src": "shared/src",
     "mods": ["demo.js"],

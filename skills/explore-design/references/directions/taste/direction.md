@@ -175,6 +175,7 @@ This is a vocabulary, not a library. The agent should KNOW these pattern names t
 * **Zoom Parallax** - Central background image zooming on scroll.
 * **Scroll Progress Path** - SVG line drawing along scroll.
 * **Liquid Swipe Transition** - Page transition like viscous liquid.
+* **Pinned Hand-off** - One section replaces another in place inside a pinned stage before the page moves on (tall track, sticky stage, scroll-driven crossfade variables, a short hold); falls back to static order under reduced motion, without script, or when the stage does not fit the window.
 
 ### Galleries & Media
 * **Dome Gallery** - 3D panoramic gallery.

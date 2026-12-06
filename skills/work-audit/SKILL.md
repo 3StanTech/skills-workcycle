@@ -78,6 +78,8 @@ Under `## Filed, not fixed`, one line per filed finding (`· Pre-existing` after
 - <finding id> · F×S=N · <what> · <Filed | Fix requested by owner YYYY-MM-DD | Accepted by owner YYYY-MM-DD>
 ```
 
+**Checks:** every failed check gets one failure-record line: `<gate> — class: product | checker | network | unknown — changed since last run: <…> — next check: <…> — broad pass due: <…>` (rules in [verification → Failure record](../implement/references/verification.md#failure-record)). An `unknown` line stays in Open items until it is classified or the owner accepts it.
+
 **Light short form:** Start here, Brief (incl. triage lines), Findings, Fixes, Re-check (`Judged at`, Verdicts, Leftovers), Checks, Filed, not fixed, Open items, Status.
 
 **Last write:** run the cold-start gate (`~/.agents/skills/handoff/references/cold-start-gate.md`) on the findings file at the end of Phase 7, and whenever an audit stops early; a Closed file needs only the doc check and the publish step (gate step 8).
@@ -194,7 +196,7 @@ Short summary: scope, depth and verdict, what was audited, fixed, and waiting on
 
 ## The 7 audit lenses
 
-1. **Plan fidelity** — was everything in the plan built? What is missing or drifted? (Full)
+1. **Plan fidelity** — was everything in the plan built? What is missing or drifted? When the work builds from approved design decisions (linked in the plan), compare the client-facing journey with them: a visible change the decisions do not cover (a new control, label or interaction) is raised to the owner as a decision before release, never auto-fixed or silently kept ([mock to code → Approved decisions](../implement/references/mock-to-code.md#approved-decisions)). (Full)
 2. **Correctness & bugs** — broken logic, half-finished edits, wrong values, false claims.
 3. **Ripple & contradictions** — did connected files (docs, instruction file, indexes, sibling configs) move with it? A stale reference elsewhere is a defect.
 4. **Sequence simulation** — walk every realistic usage path end to end. For UI or stateful work, first list the implicit states and transitions ([usability → hidden states](../implement/references/ui-build/usability.md#feedback--system-status)) and walk each. (Full)

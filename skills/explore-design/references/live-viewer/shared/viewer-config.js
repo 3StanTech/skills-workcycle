@@ -6,7 +6,7 @@
 //         pre-selects it; `why` is one line shown while it is selected.
 // pages   each page of a mock; `file(mock)` returns its file name in this folder.
 // options the choices that make up the pick. Each applies live inside the mock (no reload).
-//         `only` limits an option to some mocks (disabled, not hidden, elsewhere); `start`
+//         `only` limits an option to some mocks (elsewhere: hidden in the viewer, dimmed in a dock); `start`
 //         overrides the starting value (default: the `rec` choice, else the first).
 // states  preview states, never part of the pick: `on`/`off` values; `reload: true` for a
 //         flag the page reads once at load (the viewer reloads the frame for it).

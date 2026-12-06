@@ -50,6 +50,10 @@ Treat each approved image or mock as a specification. For every section record:
 4. Ask, or (for images) render a focused detail view of that section.
 5. Only then choose the most buildable faithful version, and report it as a deviation.
 
+## Approved decisions
+
+The plan links the approved decisions relevant to the change (gate-log rows, the explore doc's Design decisions, the approved mock export) and never copies the spec. Before release, the implementer walks the client-facing journey against them. Any owner-visible change they do not cover (a new control, a label such as a draft or status badge, an interaction) goes back to the owner as a decision before release, never silently kept. Fresh owner feedback on a page the owner has seen is new input, not a violation. The final audit checks the same thing ([work-audit lens 1](../../work-audit/SKILL.md#the-7-audit-lenses)); failed gates are recorded per [verification → Failure record](verification.md#failure-record).
+
 ## 4. Verify
 
 Render at the agreed viewports next to the reference; compare section by section; list

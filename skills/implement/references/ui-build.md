@@ -10,6 +10,8 @@ Apply responsive, usable, and fast defaults while writing UI code — quality ga
 
 ### 1. Establish the context
 
+Design sources: [router](../../explore-design/references/router.md), brand first, matching rows only.
+
 Before writing code, settle three things (from the conversation, or by a quick assumption you state out loud):
 
 - **Devices & viewport range.** Assume mobile *and* desktop matter unless told otherwise. A dashboard for internal desktop users and a marketing page for phones have different centers of gravity — but both must not *break* at other sizes.

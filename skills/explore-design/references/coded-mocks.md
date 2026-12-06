@@ -24,8 +24,10 @@ One mocks folder per round, outside every product repo (location: explore-design
   mock-a.html mock-b.html mock-c.html   one sample per direction
   mock-b2.html …         extra samples of a direction, on request
   compare.html           the live viewer (from live-viewer/)
-  tools/                 sandbox-prep.mjs, sandbox-test.html, sandbox-e2e.mjs, lavish-warnings.mjs
-                         (from live-viewer/)
+  tools/                 every file in live-viewer/tools/ (copy the folder whole; inventory:
+                         [live viewer](live-viewer.md#start-from-the-template))
+  specs/                 optional: shared rules and one spec per direction (Build process)
+  board-<topic>.html     optional: a static suggestion board (Suggestion boards)
   background/            optional: copied background recipe files
   approved/              the exported winner
 ```
@@ -88,6 +90,29 @@ Optional, only when Stage 2 chose it (G2b). It compares layout and order before 
   The sandbox test and the layout pre-flight pass before it opens. The owner queues a
   winner or a named mix; only the winner goes to G4. A contact sheet in chat is a
   preview, not the pick.
+
+## Build process (3+ directions)
+
+Offered when a round has three or more directions, or whenever a builder or engine worker builds a mock. Design once, build by spec:
+
+1. **The design lead (the session model) designs once:** a shared kit (tokens, base styles, an image catalogue with focal points, the cleaned logo) and one spec per direction with exact values, a section wireframe, the one signature move, mobile behaviour, don'ts and acceptance checks.
+2. **A builder builds a pilot direction** from its spec and self-checks with screenshots at 390 and 1440.
+3. **The lead reviews the pilot** on one contact sheet and fixes systemic gaps in the shared rules before fan-out. The builder then builds the rest, one folder each, and the lead reviews again.
+4. **Why it works:** a builder holds a direction when it gets exact values, a wireframe and a list of what not to do; prose alone drifts toward generic layouts, and a pilot catches spec gaps once instead of once per direction.
+
+The builder's model and effort are asked of the owner, never defaulted. Each builder gets the design-brief packet (`stance/templates/design-brief-packet.md` in the Orchestration bundle; without it, the same fields written into the brief) and works under [Design authority](#design-authority).
+
+## Design authority
+
+Every design decision and direction comes from the session model (the design lead). Builder and engine-worker briefs leave no design value open: sizes, colours, timings, layout and copy are all given. **If a value does not work or two requirements conflict, STOP and report the options; do not choose.** The worker's report lists those items under "Decisions for the design lead" and anything it measured or saw under "Open readings". The lead reviews every flagged item and adopts or changes it before the owner sees the work, and records each adopted call in the gate log. A project spec that says "choose the quieter option" (or any other self-decide rule) is overridden by this rule.
+
+## Suggestion boards
+
+For any refinement with more than one plausible direction, build one static HTML board in the mocks folder before building live options:
+
+- The board uses the project's tokens and real photographs, one `.panel` per direction with an `id`, and a visible tag on each panel naming the direction and the axis it varies. Motion is shown as key frames side by side.
+- Screenshot each panel with `node tools/boardshots.mjs <board.html> <out-dir> <prefix>` ([live viewer](live-viewer.md#tools)), send one sheet in chat, and build only the owner's picks as live options in the docked sheet.
+- Never put invented data on a board (numbers, places, counts, names); use the real content or a visible placeholder.
 
 ## Type gate
 

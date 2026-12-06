@@ -2,8 +2,10 @@
 //   OptionsSheet.mount({ host: 'viewer', frame, setWidth })  in compare.html: every row; options
 //     are posted to the framed mock as {type:'mock-set', values}; mock, page and reload-states set
 //     a new frame src; Desktop/Phone calls setWidth.
-//   OptionsSheet.mount({ host: 'dock' })  inside a single mock (mock-live.js calls it when the mock
-//     is opened on its own): no mock, page or width rows; changes call MockLive.set; a verdict.
+//   A page can lift the bottom pill above its own bottom band with --osh-lift on :root.
+//   OptionsSheet.mount({ host: 'dock' })  inside a single mock (this file mounts it when the mock
+//     is opened on its own, see the end): no mock, page or width rows; changes call MockLive.set;
+//     a verdict.
 // Both hosts always render the form, the note field, the queue button and Copy answers.
 // Rendered from window.VIEWER_CONFIG (shared/viewer-config.js). Classic script; every storage
 // call is wrapped because Lavish's sandbox (an opaque origin) throws on storage.
@@ -14,6 +16,11 @@
   // reads as the server's, so a named target origin silently drops every message. The mock
   // accepts messages only from its parent frame (the e.source check in mock-live.js).
   const TARGET = '*';
+  // The mocks folder root, from this script's own address (shared/options-sheet.js), so the dock's
+  // "Open in viewer" link reaches compare.html from any page, review entries with <base> included.
+  // An inlined script (an exported page) or a data:/blob: source leaves the link relative.
+  const SRC = document.currentScript && document.currentScript.src;
+  const ROOT = (() => { try { return SRC && /^(?:https?|file):/i.test(SRC) ? new URL('../', SRC).href : ''; } catch { return ''; } })();
 
   const CSS = `
 .osh-root{--osh-ink:#f2f3f5;--osh-soft:#b3b7bf;--osh-hair:rgb(255 255 255/.14);--osh-acc:#e0a040;--osh-bg:rgb(22 24 30/.97);
@@ -24,8 +31,8 @@
   color:var(--osh-ink);background:var(--osh-bg);box-shadow:inset 0 0 0 1px var(--osh-hair),0 8px 24px -8px rgb(0 0 0/.7);font:600 13px/1 system-ui,sans-serif}
 .osh-pill .osh-sum{font-weight:500;color:var(--osh-soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:260px}
 .osh-pill[aria-expanded=true]{display:none}
-.osh-c-bottom-right{right:16px;bottom:16px}.osh-c-bottom-left{left:16px;bottom:16px}.osh-c-top-right{right:16px;top:16px}.osh-c-top-left{left:16px;top:16px}
-.osh-sheet{position:fixed;z-index:2147483001;margin:0;width:min(420px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:14px;border:0;border-radius:18px;
+.osh-c-bottom-right{right:16px;bottom:calc(16px + var(--osh-lift, 0px))}.osh-c-bottom-left{left:16px;bottom:calc(16px + var(--osh-lift, 0px))}.osh-c-top-right{right:16px;top:16px}.osh-c-top-left{left:16px;top:16px}
+.osh-sheet{position:fixed;z-index:2147483001;margin:0;width:min(420px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:12px 14px;border:0;border-radius:18px;
   color:var(--osh-ink);background:var(--osh-bg);box-shadow:inset 0 0 0 1px var(--osh-hair),0 20px 50px -16px rgb(0 0 0/.9);scrollbar-width:thin}
 .osh-sheet.osh-c-bottom-right,.osh-sheet.osh-c-top-right{inset:12px 12px auto auto}.osh-sheet.osh-c-bottom-left,.osh-sheet.osh-c-top-left{inset:12px auto auto 12px}
 .osh-sheet[open]{display:grid;gap:8px}
@@ -33,9 +40,17 @@
 .osh-head h2{margin:0;font:650 15px/1.2 system-ui,sans-serif;color:var(--osh-ink)}
 .osh-eyebrow{display:block;margin-bottom:2px;font:600 10.5px/1.2 system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--osh-acc)}
 .osh-x{width:32px;height:32px;flex:none;border:0;border-radius:50%;cursor:pointer;color:var(--osh-ink);background:rgb(255 255 255/.08);font:600 16px/1 system-ui,sans-serif}
-.osh-form{display:grid;gap:7px;margin:0}
+.osh-form{display:grid;gap:5px;margin:0}
 .osh-row{margin:0;padding:0;border:0;min-width:0;display:grid;grid-template-columns:76px minmax(0,1fr);gap:4px 8px;align-items:center}
 .osh-row[disabled]{opacity:.38}
+.osh-row[disabled] .osh-why{display:none}
+/* Options for other mocks: hidden in the viewer (it shows one mock at a time and must fit 1080x700
+   with seven options); in a docked mock they stay, dimmed and compact. */
+.osh-root[data-host=viewer] .osh-row[disabled]{display:none}
+.osh-root[data-host=dock] .osh-row[disabled]{grid-template-columns:auto minmax(0,1fr)}
+.osh-root[data-host=dock] .osh-row[disabled] legend small{display:inline;margin-left:.4em}
+.osh-root[data-host=dock] .osh-row[disabled] .osh-segs{padding:2px}
+.osh-root[data-host=dock] .osh-row[disabled] .osh-segs span{min-height:20px;font-size:11px;padding:0 6px}
 .osh-row legend{float:left;padding:0;font:600 10.5px/1.2 system-ui,sans-serif;letter-spacing:.05em;text-transform:uppercase;color:var(--osh-soft)}
 .osh-row legend small{display:block;font:inherit;color:var(--osh-acc);letter-spacing:.03em}
 .osh-segs{display:flex;flex-wrap:wrap;gap:3px;padding:3px;border-radius:12px;background:rgb(255 255 255/.06)}
@@ -112,7 +127,7 @@
       return p;
     };
     const fileFor = () => (pages.find((p) => p.value === state.page) || pages[0]).file(state.mock);
-    const viewerUrl = () => { const p = urlValues(false); p.set('mock', state.mock); p.set('page', state.page); return 'compare.html?' + p; };
+    const viewerUrl = () => { const p = urlValues(false); p.set('mock', state.mock); p.set('page', state.page); return ROOT + 'compare.html?' + p; };
 
     // ---- Markup.
     const seg = (name, items, current, keyed) => `<div class="osh-segs">${items.map((c, i) =>
@@ -176,6 +191,23 @@
       if (viewer) store.set('live-viewer:' + cfg.id, { mock: state.mock, page: state.page, values: state.values, on: state.on, width: state.width });
     }
 
+    if (!viewer && live) live.onChange((values) => {
+      for (const o of options.filter(applies)) {
+        const v = values[o.key];
+        if (!o.choices.some((c) => c.value === v)) continue;
+        state.values[o.key] = v;
+        const input = form.querySelector(`input[name="${CSS_ESC(o.key)}"][value="${CSS_ESC(v)}"]`);
+        if (input) input.checked = true;
+      }
+      for (const st of states) {
+        if (!(st.key in values)) continue;
+        state.on[st.key] = values[st.key] === st.on;
+        const input = form.elements[st.key];
+        if (input) input.checked = state.on[st.key];
+      }
+      paint();
+    });
+
     form.addEventListener('change', (e) => {
       const t = e.target, n = t.name;
       if (!n || n === '__note' || n === '__verdict') return;
@@ -216,13 +248,17 @@
       paint();
     });
 
-    function setSheet(open) {
+    function setSheet(open, returnFocus = true) {
+      if (sheet.open === open) return;
       if (open) sheet.show(); else sheet.close();
       pill.setAttribute('aria-expanded', String(open));
-      (open ? form.querySelector('input:checked:not(:disabled)') || form.querySelector('textarea') : pill)?.focus({ preventScroll: true });
+      (open ? form.querySelector('input:checked:not(:disabled)') || form.querySelector('textarea') : returnFocus ? pill : null)?.focus({ preventScroll: true });
     }
-    pill.addEventListener('click', () => setSheet(true));
+    pill.addEventListener('click', () => setSheet(!sheet.open));
     $('[data-osh-close]').addEventListener('click', () => setSheet(false));
+    const outside = (e) => { if (sheet.open && !sheet.contains(e.target) && !pill.contains(e.target)) setSheet(false, false); };
+    document.addEventListener('click', outside);
+    document.addEventListener('focusin', outside);
     addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && sheet.open) { e.preventDefault(); setSheet(false); return; }
       // Keys 1-9 pick the nth mock (viewer only), never while typing.
@@ -267,4 +303,12 @@
 
   const CSS_ESC = (s) => (window.CSS && window.CSS.escape ? window.CSS.escape(s) : String(s).replace(/"/g, '\\"'));
   window.OptionsSheet = { mount };
+
+  // A mock (<html data-mock>) opened on its own, with no dock param, docks the sheet once every
+  // DOMContentLoaded handler has run, so MockLive has started and the mock's handlers are in.
+  if (document.documentElement.dataset.mock && new URLSearchParams(location.search).get('dock') === null) {
+    const dockSheet = () => setTimeout(() => { if (window.MockLive) mount({ host: 'dock' }); }, 0);
+    if (document.readyState === 'loading') addEventListener('DOMContentLoaded', dockSheet);
+    else dockSheet();
+  }
 })();

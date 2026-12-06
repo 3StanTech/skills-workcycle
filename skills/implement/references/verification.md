@@ -24,6 +24,21 @@ Good scenario cases include failure paths: bad input, empty input, a dependency 
 - Choose the rerun from the scenario's engine list and the code path touched, not from what is quickest to automate; emulation does not stand in for a named real engine.
 - An engine that cannot run is a blocker to put to the owner **before release**. It is never an "Unverified" line written after shipping.
 
+## Failure record
+
+Every failed gate (a scenario, a check, a CI or release run) gets one line in the scenario's evidence, in this shape:
+
+`<gate> — class: product | checker | network | unknown — changed since last run: <…> — next check: <smallest scenario that answers the open question, and the engines it names> — broad pass due: <when>`
+
+- **product:** the thing under test is wrong (the page disagrees with its approved source). **checker:** the check itself is wrong or racy. **network:** a slow or failed link. **unknown:** not yet explained.
+- Rerun the named next check first, on the engines it names, before any broad rerun. A full rerun that names no open question does not answer one.
+- Keep failed evidence; never delete a failed run's artifacts.
+- An `unknown` failure stays open and blocks release until it is classified or the owner accepts it.
+- A timeout or network failure is never a pass. Rerun it under the agreed conditions.
+- Narrow reruns never replace the agreed broad release pass, the affected engines or the known-failure controls.
+
+The same line goes in a work-audit findings file's Checks section ([work-audit → Findings file](../../work-audit/SKILL.md#findings-file)). Before release, the client-facing journey is also checked against the approved decisions ([mock to code → Approved decisions](mock-to-code.md#approved-decisions)).
+
 ## Device engines
 
 - Before calling a device engine unavailable, probe it: `xcrun simctl list devices booted`; if none is booted, `open -a Simulator` or `xcrun simctl boot <device>`, then wait with a bounded check (Script hygiene time limit, no foreground `sleep` polls). Record the probe output with the evidence.
@@ -42,6 +57,13 @@ Good scenario cases include failure paths: bad input, empty input, a dependency 
 Save artifacts outside every product repo (the session scratchpad, or the work folder's `runs/`; without a workcycle root, the project's `<handoffs-root>`; `handoff` skill → Paths), unless the plan keeps a Playwright spec in the project's existing test directory. Creating databases, branches or preview deploys for testing needs the owner's permission per plan or phase.
 
 When the project has a `verify` skill (the project's local skills folder), start there. When a session had to work out how to boot and drive the app and no such skill exists, propose one in the report: the start command, the test database or branch, the entry URL or command, the test login from the project's own fixtures. Write it only on the owner's go, and keep it locally ignored.
+
+## Measure in the browser
+
+Engine and builder reports (a worker's own timings, a model's claim that motion is smooth) are projections until they are checked in a real browser: scroll and idle traces, layout checks at fixed sizes, frame timing with a CPU slowdown.
+
+- Under machine load, compare by **interleaved A/B on the same page** (A, B, A, B … in one run), not against absolute budgets. Evidence: on one design round absolute timings swung about 750–1,030 ms between runs while the interleaved A/B showed no change.
+- Keep each check as a reusable script in the work folder's `runs/checks/` folder, with the Script hygiene rules below.
 
 ## Negative controls
 

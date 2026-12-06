@@ -17,7 +17,7 @@ The motion skills are Emil Kowalski's (`emilkowalski/skills`, installed separate
 
 | Moment | Skill | How to call |
 |---|---|---|
-| explore-design: comparing variants of one element (a header, a background, a motion pass) | `prototype` | read `~/.agents/skills/prototype/SKILL.md` and follow it, inside explore-design's limits: build the variants in the mocks folder (outside product repos), carry the pick into the winning mock only, show the variants as one option in the live viewer's sheet (`explore-design/references/live-viewer.md`), keep the variant files in the mocks folder as resumable evidence (prototype's keep-on-request case; skip its delete-the-surface step), and leave production integration to `/implement` |
+| explore-design: comparing variants of one element (a header, a background, a motion pass) | `prototype` | read `~/.agents/skills/prototype/SKILL.md` and follow it, inside explore-design's limits: build the variants in the mocks folder (outside product repos); when they are alternative directions, show them on a suggestion board first and build only the owner's picks (`explore-design/references/coded-mocks.md#suggestion-boards`); show the built variants as one option in the live viewer's sheet (`explore-design/references/live-viewer.md`), carry the final pick into the winning mock only, keep the variant files in the mocks folder as resumable evidence (prototype's keep-on-request case; skip its delete-the-surface step), and leave production integration to `/implement` |
 | explore-design G4: motion pass on the winning mock | `find-animation-opportunities` | invoke; show its shortlist as options in the mock's docked Options sheet (`explore-design/references/live-viewer.md`) |
 | implement: adding one animation | `animate` | invoke |
 | implement: several elements moving together | `choreograph` | invoke |
@@ -25,7 +25,7 @@ The motion skills are Emil Kowalski's (`emilkowalski/skills`, installed separate
 | any stage: the direction is liquid glass or an Apple feel | `apple-design` | invoke |
 | implement audit ([ui-build.md](../ui-build.md) §3) and work-audit, when the change touches motion | `animation-performance`, then `review-animations` | invoke the first; read `~/.agents/skills/review-animations/SKILL.md` and follow it |
 | review of an existing UI's motion ([ui-build.md](../ui-build.md) §4) | `remove-animations` → `improve-animations` → `animation-performance` | invoke in that order; in a report-only review, record `remove-animations`' cuts as findings and apply none unless the task is a build or the owner approves the edits |
-| explore-design G4 close and `/end`, when the session held design corrections | `learn-taste` | read `~/.agents/skills/learn-taste/SKILL.md` and follow it; it proposes, the owner approves each rule |
+| explore-design G4 close (every round), lavish-review Finish, and `/end` when the session held design corrections | `learn-taste` | read `~/.agents/skills/learn-taste/SKILL.md` and follow it; it proposes, the owner approves each rule |
 
 - **Fallback, said once and used everywhere:** if the skill is installed, use it; otherwise apply the house rules below and say so.
 - **learn-taste target:** approved rules go to the project's `DESIGN.md` by default. A correction that is not project-specific is proposed instead as an edit to this floor or to a direction, and written only with the owner's approval.

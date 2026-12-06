@@ -45,6 +45,11 @@ Eleven skills from `emilkowalski/skills` (MIT), commit `0f2e23b`, installed 2026
 
 https://recent.design/ · https://www.kenjilambert.com/about · https://scrollshaders.com · https://scrolltide.co · https://footer.design · https://cta.gallery · https://styles.refero.design · https://hairline.lucasmarkes.com (five of these via https://x.com/amananimates/status/2119127905666314632)
 
+https://palletism.art · https://vibrant.design · https://supahero.io · https://designeer.xyz (via https://x.com/adityawaslost/status/2125110207537963129, 2026-11-24; homepages skimmed that day, nothing copied)
+
+- **Terms** (homepages skimmed 2026-12-03; palletism's full Terms page not read): palletism.art prohibits reselling or republishing its catalogue and training models on it, and asks to be emailed first before client work; supahero.io and designeer.xyz state all rights reserved. Connecting palletism.art or vibrant.design over MCP is out of scope here: it is a provider decision (terms, price, licence) for the owner.
+- The [router](router.md) names which site fits which request.
+
 ## Not yet read
 
 - From https://www.threads.com/@mengto/post/Dfr9Ow7BJud: dream-loop (achimala), mengto's own skills, REA, fil.design.

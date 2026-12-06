@@ -7,6 +7,8 @@ The single owner of how mocks and decision pages are reviewed in Lavish. explore
 - Run from the mock's own folder: `npx -y lavish-axi@0.1.97 <mocks>/mock-a.html`. Lavish serves that folder, so assets use relative paths (`assets/img/hero.webp`), never root-relative `/` paths.
 - Mocks render in the **project's own design system** (fonts, tokens, logo). Never restyle them with Lavish's fallback Tailwind/DaisyUI.
 - To compare two or more mocks, open `compare.html` (the viewer). For one mock (Background, G4), open the mock itself: the same Options sheet docks inside it, so notes, switches and the final pick share one page.
+- **Per-page review entries:** a page that links `../shared` (a Home at `<X>/index.html`) cannot be opened on its own, because Lavish serves only the opened file's folder. Generate root-level review entries with `node tools/review-pages.mjs` ([live viewer → Tools](live-viewer.md#tools)) and open the entry: it sets `<base href="<X>/">`, so the page's own links resolve while Lavish's SDK still loads from its root path.
+- **Review surface:** when the owner says they will check in the app browser, open the page in the built-in browser pane with the variant in the URL (`?<key>=<value>`) instead of Lavish.
 - Tell the owner in one line which file is open and what to look at, after the [pre-flight](#before-the-owner-sees-it).
 
 ## Picks and decisions
@@ -57,7 +59,7 @@ Never use `nohup`, `&`, `disown` or a detached terminal. If the poll returns `br
 ## Apply feedback
 
 - Each annotation lands on a real element: apply it as a **targeted edit to that element**. Never regenerate the page.
-- **Stuck pick:** when the owner says something feels off but cannot say what, do not guess one fix. Add two to four versions of that one element as an option in the docked sheet, let the owner pick, then confirm the pick in the full page before moving on.
+- **Stuck pick:** when the owner says something feels off but cannot say what, do not guess one fix. Show two to four versions of that one element on a [suggestion board](coded-mocks.md#suggestion-boards), add the owner's picks as an option in the docked sheet, then confirm the pick in the full page before moving on.
 - Re-screenshot only what changed, at phone and desktop width, and show it in chat.
 - Hand the result back with `npx -y lavish-axi@0.1.97 poll <file> --agent-reply "<what changed>"` when more review follows, or `npx -y lavish-axi@0.1.97 reply <file> --agent-reply "<…>"` when it does not.
 - Layout warnings stay in the owner's Layout issues inbox; fix only the ones the owner queues (the [pre-flight](#before-the-owner-sees-it) is the one exception, before the first ready message). Lavish checks layout at a 1080px-wide desktop window and flags controls outside the viewport, which is why the Options sheet must fit 1080×700.
@@ -76,6 +78,7 @@ Never use `nohup`, `&`, `disown` or a detached terminal. If the poll returns `br
 1. Record the pick and the date in the mocks README gate log.
 2. Export the approved mock as one portable file: `npx -y lavish-axi@0.1.97 export <mock> --out <mocks>/approved/<name>.html`, then `node tools/sandbox-e2e.mjs --portable <exported file>`; if it fails, `node tools/sandbox-prep.mjs --portable <exported file>` and re-run.
 3. End **every** session this round opened (each file in the gate log), not only the last: `npx -y lavish-axi@0.1.97 end <file>`.
+4. Run `learn-taste` (read `~/.agents/skills/learn-taste/SKILL.md` by path if it cannot be invoked): it proposes rules from the round, the owner approves each, and approved rules go to the project's `DESIGN.md` ([skill map](../../implement/references/ui-build/motion.md#skill-map)).
 
 ## Cloud sessions
 

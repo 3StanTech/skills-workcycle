@@ -46,6 +46,8 @@ Gather what is missing, in **one batch**, as a short list the owner can answer i
 
 ## 2. Page plan
 
+Design sources: [router](../explore-design/references/router.md), brand first, matching rows only.
+
 Decide the structure, the layout and the copy, then present them in this order:
 
 1. **Page outline:** sections in order.
@@ -113,6 +115,8 @@ Too many CTAs above the fold; a vague promise ("streamline", "optimize"); a feat
 **STOP** for the picks.
 
 ## 4. Build
+
+Design sources: [router](../explore-design/references/router.md), brand first, matching rows only.
 
 - Build **section by section** in this order: hero, benefits, how it works, proof, FAQ, final CTA, then the remaining sections from the plan. Never regenerate the whole page on an iteration; edit the section concerned.
 - Build on the floor ([ui-build](../implement/references/ui-build.md) Pillars 1–4 and [page craft](../implement/references/ui-build/page-craft.md)) plus the chosen direction file. A direction changes the look, never the floor.

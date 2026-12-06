@@ -1,43 +1,52 @@
 // sandbox-e2e.mjs (explore-design live-viewer template): end-to-end test of the live viewer and the
-// docked sheet inside Lavish's sandbox. Node 22+ (global WebSocket, fetch) and Chrome: CHROME_PATH,
-// else the macOS default, else google-chrome / chromium on PATH.
+// docked sheet inside Lavish's sandbox. Node 22+ (global WebSocket, fetch) and Chrome, found, started,
+// timed and cleaned up by tools/chrome-run.mjs (shared with boardshots.mjs).
 //
-//   node tools/sandbox-e2e.mjs [--url <page>] [--shot <png>] [--report <json>]
-//   node tools/sandbox-e2e.mjs --portable <exported.html>
+//   node tools/sandbox-e2e.mjs [--url <page>] [--shot <png>] [--report <json>] [--time-limit 180]
+//   node tools/sandbox-e2e.mjs --portable <exported.html> [--report <json>] [--time-limit 180]
 //
 // Without --url it serves the folder above tools/ on a free port and opens tools/sandbox-test.html,
 // which frames compare.html with Lavish's exact sandbox flags; then it frames mock-<first>.html on
-// its own for the docked sheet. With --url it opens that page (a running Lavish session) and runs
+// its own for the docked sheet, and once more with dock=0&reviewNav=e2e for the framing-page
+// protocol (mock-ready, mock-changed, newest pick wins; see shared/mock-live.js). With --url it opens that page (a running Lavish session) and runs
 // the viewer checks or the dock checks, whichever the page holds. --portable copies one exported
 // file alone into an empty folder and passes only when nothing fails to load and no error fires.
 // Every check reads VIEWER_CONFIG, so a project needs no test code of its own. Frames are reached
 // through CDP auto-attach (flatten), whether Chrome isolates them or not.
-// Prints PASS/FAIL per check. Exit 0 all pass, 1 any fail, 2 setup error.
-import { spawn, execFileSync } from 'node:child_process';
+// --portable and --url are two different runs: given together they are a usage error.
+// Prints PASS/FAIL per check. Exit 0 all pass, 1 any fail, 2 a usage or setup error, the whole-run
+// time limit (seconds, 1 to 86400, default 180: three times the slowest of three measured runs, at
+// least 180), or a cleanup that could not end Chrome or remove its temporary profile. A timeout
+// prints the partial count. --report is written at the very end, with the exit the tool returns.
 import http from 'node:http';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runTool, timeLimitArg } from './chrome-run.mjs';
 
 const TOOLS = path.dirname(fileURLToPath(import.meta.url));
 let ROOT = path.dirname(TOOLS);
 const argv = process.argv.slice(2);
-const opt = (n) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : null; };
+// Each flag takes one value, given once; anything else is a usage error.
+const USAGE = 'usage: node tools/sandbox-e2e.mjs [--url <page>] [--shot <png>] [--report <json>] [--time-limit <s>]\n       node tools/sandbox-e2e.mjs --portable <exported.html> [--report <json>] [--time-limit <s>]';
+const args = {};
+let usageError = null;
+for (let i = 0; i < argv.length && !usageError; i += 2) {
+  const [a, v] = [argv[i], argv[i + 1]];
+  if (!['--url', '--shot', '--report', '--portable', '--time-limit'].includes(a)) usageError = `unknown argument: ${a}`;
+  else if (v === undefined || v.startsWith('--')) usageError = `${a} needs a value`;
+  else if (a in args) usageError = `${a} is given twice`;
+  else args[a] = v;
+}
+if (!usageError && '--portable' in args && '--url' in args) usageError = '--portable and --url cannot be used together';
+const opt = (n) => args[n] ?? null;
 const URL_ARG = opt('--url'), SHOT = opt('--shot'), REPORT = opt('--report'), PORTABLE = opt('--portable');
 const W = 1080, H = 700;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const results = [];
-const check = (name, ok, seen) => { results.push({ name, ok: !!ok, seen }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${seen !== undefined ? '  · ' + (typeof seen === 'string' ? seen : JSON.stringify(seen)) : ''}`); };
+let stopped = false; // set by the time limit: checks still running during shutdown are not reported
+const check = (name, ok, seen) => { if (stopped) return; results.push({ name, ok: !!ok, seen }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${seen !== undefined ? '  · ' + (typeof seen === 'string' ? seen : JSON.stringify(seen)) : ''}`); };
 class SetupError extends Error {}
-
-function findChrome() {
-  if (process.env.CHROME_PATH) return process.env.CHROME_PATH;
-  const mac = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-  if (fs.existsSync(mac)) return mac;
-  for (const n of ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser']) { try { return execFileSync('which', [n], { encoding: 'utf8' }).trim(); } catch {} }
-  return null;
-}
 
 // ---------- Static server (no CORS headers, like Lavish and python -m http.server) ----------
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.otf': 'font/otf', '.ico': 'image/x-icon' };
@@ -65,12 +74,11 @@ function ourNames(dir) {
 }
 
 // ---------- Chrome + CDP ----------
-const chrome = findChrome();
-const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'live-viewer-e2e-'));
-let proc, ws, server, tmpPortable;
+let ws, server, tmpPortable;
 let id = 0;
 const pending = new Map();
-const contexts = []; // { sessionId, contextId }
+const contexts = []; // { sessionId, contextId, frameId }
+const sessions = new Set([undefined]); // the top page's session and every attached frame's
 const failures = []; // { url, error }
 const scriptErrors = []; // { url, text }
 const reqUrls = new Map();
@@ -101,10 +109,11 @@ function onMessage(ev) {
   const m = JSON.parse(ev.data);
   if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); return; }
   const p = m.params || {};
-  if (m.method === 'Runtime.executionContextCreated' && p.context.auxData?.isDefault) contexts.push({ sessionId: m.sessionId, contextId: p.context.id });
+  if (m.method === 'Runtime.executionContextCreated' && p.context.auxData?.isDefault) contexts.push({ sessionId: m.sessionId, contextId: p.context.id, frameId: p.context.auxData.frameId });
   else if (m.method === 'Runtime.executionContextDestroyed') { const k = contexts.findIndex((c) => c.contextId === p.executionContextId && c.sessionId === m.sessionId); if (k >= 0) contexts.splice(k, 1); }
   else if (m.method === 'Runtime.executionContextsCleared') { for (let k = contexts.length - 1; k >= 0; k--) if (contexts[k].sessionId === m.sessionId) contexts.splice(k, 1); }
-  else if (m.method === 'Target.attachedToTarget') prepSession(p.sessionId);
+  else if (m.method === 'Target.attachedToTarget') { sessions.add(p.sessionId); prepSession(p.sessionId); }
+  else if (m.method === 'Target.detachedFromTarget') sessions.delete(p.sessionId);
   else if (m.method === 'Network.requestWillBeSent') reqUrls.set(`${m.sessionId}|${p.requestId}`, p.request.url);
   else if (m.method === 'Network.responseReceived' && p.response.status >= 400 && !/\/favicon\.ico$/.test(p.response.url) && (ours(p.response.url) || PORTABLE)) failures.push({ url: p.response.url, error: `HTTP ${p.response.status}` });
   else if (m.method === 'Network.loadingFailed') {
@@ -133,6 +142,63 @@ async function waitFor(pred, expr, test = (v) => !!v, ms = 8000) {
   const end = Date.now() + ms; let v;
   for (;;) { v = await evalIn(pred, expr); if (v !== undefined && test(v)) return v; if (Date.now() > end) return v; await sleep(150); }
 }
+// Real key presses reach the focused frame only, and headless Chrome does not move page focus into a
+// cross-origin frame on element.focus() alone. So: find the frame whose document matches pred (the
+// document the next keys drive), walk the frame tree up to the top page's frame that hosts it, and
+// focus that frame's <iframe> element in the top page. This holds for the harness and under --url (a
+// host page may hold other frames first), with or without frame isolation: every session's frame tree
+// is read, and an isolated frame's root reports its parent. A nested host (the document inside a
+// frame inside a frame) gets every frame element on the way focused, outermost first, and each must
+// then be the active element of its document. Returns the src of the top page's hosting frame ('top
+// page' when the document is the top page itself), or null when no hosting frame was found or the
+// focus did not stay on that path; the caller turns null into a failed check, never a guess.
+async function focusFrame(pred) {
+  let hit = null;
+  for (const c of [...contexts].reverse()) {
+    try { const r = await send('Runtime.evaluate', { expression: `!!(${pred})`, contextId: c.contextId, returnByValue: true }, c.sessionId, 4000); if (r.result?.value === true) { hit = c; break; } } catch {}
+  }
+  if (!hit?.frameId) return null;
+  const parent = new Map();
+  const docSession = new Map(); // frame id -> the session whose document tree holds that frame's document
+  let mainId = null;
+  for (const sid of sessions) {
+    try {
+      const { frameTree } = await send('Page.getFrameTree', {}, sid, 4000);
+      if (sid === undefined) mainId = frameTree.frame.id;
+      docSession.set(frameTree.frame.id, sid);
+      const walk = (t) => { if (t.frame.parentId) parent.set(t.frame.id, t.frame.parentId); if (!docSession.has(t.frame.id)) docSession.set(t.frame.id, sid); for (const ch of t.childFrames || []) walk(ch); };
+      walk(frameTree);
+    } catch {}
+  }
+  if (!mainId) return null;
+  if (hit.frameId === mainId) return 'top page';
+  const chain = []; // from the hit document's frame up to the top page's child frame
+  for (let f = hit.frameId; f && f !== mainId && chain.length < 32; f = parent.get(f)) chain.push(f);
+  if (!chain.length || parent.get(chain[chain.length - 1]) !== mainId) return null;
+  try {
+    let src = null;
+    for (const f of chain.reverse()) {
+      const owner = docSession.get(parent.get(f)); // the frame element lives in its parent's document
+      const { backendNodeId } = await send('DOM.getFrameOwner', { frameId: f }, owner);
+      await send('DOM.focus', { backendNodeId }, owner);
+      // Each frame element must now be its document's active element (document.hasFocus() is no
+      // proof here: headless Chrome reports the window unfocused until the first key press).
+      const { object } = await send('DOM.resolveNode', { backendNodeId }, owner);
+      const act = await send('Runtime.callFunctionOn', { objectId: object.objectId, functionDeclaration: 'function () { return this.ownerDocument.activeElement === this; }', returnByValue: true }, owner);
+      if (act.result?.value !== true) return null;
+      if (src === null) {
+        const { node } = await send('DOM.describeNode', { backendNodeId }, owner);
+        const a = node.attributes || [];
+        src = '(iframe without src)';
+        for (let i = 0; i + 1 < a.length; i += 2) if (a[i] === 'src') { src = a[i + 1]; break; }
+      }
+    }
+    return src;
+  } catch { return null; }
+}
+const NO_FRAME = 'could not find the frame hosting the review document, or it did not take focus';
+// Optional lists in VIEWER_CONFIG default to empty once, where the config is read.
+const lists = (cfg) => { if (cfg) for (const k of ['options', 'states', 'presets']) cfg[k] = Array.isArray(cfg[k]) ? cfg[k] : []; return cfg; };
 async function key(k, code, text) {
   await send('Input.dispatchKeyEvent', { type: 'keyDown', key: k, code, text, windowsVirtualKeyCode: text ? text.charCodeAt(0) : 27 });
   await send('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code, windowsVirtualKeyCode: text ? text.charCodeAt(0) : 27 });
@@ -140,11 +206,12 @@ async function key(k, code, text) {
 
 const IN_VIEWER = `!!window.VIEWER_CONFIG && !!document.querySelector('[data-frame]')`;
 const IN_MOCK = `!!window.MockLive && !document.querySelector('[data-frame]')`;
+const IN_HARNESS = `location.pathname.endsWith('/tools/sandbox-test.html')`;
 const MOCK_STATE = `({ path: location.pathname, file: location.pathname.split('/').pop(), search: location.search, ds: { ...document.documentElement.dataset }, marker: window.__e2e || null, w: innerWidth, h: innerHeight, sw: document.documentElement.scrollWidth, ready: document.readyState === 'complete' })`;
 // Page files may sit in subfolders (sub/page.html): compare the end of the full path.
 const isAt = (st, file) => !!st && (st.path === '/' + file || st.path.endsWith('/' + file));
 const toDs = (k) => k.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
-const fitExpr = (scope) => `(() => { const out = []; for (const el of document.querySelectorAll('${scope} input, ${scope} button, ${scope} textarea, ${scope} a, ${scope} select')) { const r = el.getBoundingClientRect(); if (!r.width && !r.height) { out.push('hidden:' + (el.name || el.textContent.trim().slice(0, 20))); continue; } if (r.left < 0 || r.top < 0 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5) out.push((el.name || el.textContent.trim().slice(0, 20)) + '@' + Math.round(r.right) + 'x' + Math.round(r.bottom)); } return { n: document.querySelectorAll('${scope} input, ${scope} button, ${scope} textarea').length, out, vw: innerWidth, vh: innerHeight }; })()`;
+const fitExpr = (scope) => `(() => { const out = []; for (const el of document.querySelectorAll('${scope} input, ${scope} button, ${scope} textarea, ${scope} a, ${scope} select')) { const r = el.getBoundingClientRect(); if (!r.width && !r.height) { if (el.closest('fieldset[disabled]')) continue; out.push('hidden:' + (el.name || el.textContent.trim().slice(0, 20))); continue; } if (r.left < 0 || r.top < 0 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5) out.push((el.name || el.textContent.trim().slice(0, 20)) + '@' + Math.round(r.right) + 'x' + Math.round(r.bottom)); } return { n: document.querySelectorAll('${scope} input, ${scope} button, ${scope} textarea').length, out, vw: innerWidth, vh: innerHeight }; })()`;
 const clickViewer = (name, value) => evalIn(IN_VIEWER, `(() => { const i = document.querySelector('.osh-root input[name="${name}"]${value !== undefined ? `[value="${value}"]` : ''}'); if (!i) return 'missing'; i.click(); return 'ok'; })()`);
 const mark = (tag) => evalIn(IN_MOCK, `(window.__e2e = ${JSON.stringify(tag)})`);
 const mockState = () => evalIn(IN_MOCK, MOCK_STATE);
@@ -153,6 +220,7 @@ const mockState = () => evalIn(IN_MOCK, MOCK_STATE);
 async function viewerChecks() {
   const cfg = await evalIn(IN_VIEWER, `JSON.parse(JSON.stringify({ ...VIEWER_CONFIG, pages: VIEWER_CONFIG.pages.map((p) => ({ ...p, files: Object.fromEntries(VIEWER_CONFIG.mocks.map((m) => [m.value, p.file(m.value)])) })) }))`);
   if (!cfg) throw new SetupError('VIEWER_CONFIG not readable in the viewer');
+  lists(cfg);
   const recMock = (cfg.mocks.find((m) => m.rec) || cfg.mocks[0]).value;
   const fileOf = (mock, page) => (cfg.pages.find((p) => p.value === page) || cfg.pages[0]).files[mock];
   let cur = { mock: recMock, page: cfg.pages[0].value };
@@ -189,8 +257,8 @@ async function viewerChecks() {
     const ex = cfg.mocks.find((m) => !o.only.includes(m.value));
     if (!ex) continue;
     await goto(ex.value, cur.page);
-    const dis = await evalIn(IN_VIEWER, `document.querySelector('.osh-root [data-row="${o.key}"]').disabled`);
-    check(`4 ${o.key} disabled under mock ${ex.value}`, dis === true, dis);
+    const dis = await evalIn(IN_VIEWER, `(() => { const r = document.querySelector('.osh-root [data-row="${o.key}"]'); return { disabled: r.disabled, shown: getComputedStyle(r).display !== 'none' }; })()`);
+    check(`4 ${o.key} disabled and hidden in the viewer under mock ${ex.value}`, dis && dis.disabled === true && dis.shown === false, dis);
   }
   await goto(recMock, cfg.pages[0].value);
   // 5. States: live ones toggle in place; reload ones change the URL.
@@ -211,19 +279,21 @@ async function viewerChecks() {
       check(`5 ${st.key} off in place`, b && b.ds[toDs(st.key)] === st.off && b.marker === tag, b && { v: b.ds[toDs(st.key)], marker: b.marker });
     }
   }
-  // 6. Mock and page switches load the expected file and carry the option values.
-  const nonRec = cfg.options[0] && cfg.options[0].choices.find((c) => !c.rec);
-  if (nonRec) await clickViewer(cfg.options[0].key, nonRec.value);
+  // 6. Mock and page switches load the expected file and carry the option values: the first option
+  // that applies to every mock and has a choice other than the recommended one (none: no value asked).
+  const opt6 = cfg.options.find((o) => cfg.mocks.every((m) => applies(o, m.value)) && o.choices.some((c) => !c.rec));
+  const nonRec = opt6 && opt6.choices.find((c) => !c.rec);
+  if (nonRec) await clickViewer(opt6.key, nonRec.value);
   const plan = [];
   for (const m of cfg.mocks) for (const p of (m.value === cur.mock ? [...cfg.pages].reverse() : cfg.pages)) plan.push([m.value, p.value]);
   plan.push([recMock, cfg.pages[0].value]);
   for (const [m, p] of plan) {
     if (m === cur.mock && p === cur.page) continue; // only real switches reload the frame
     const s = await goto(m, p);
-    const want = nonRec ? `${cfg.options[0].key}=${nonRec.value}` : '';
+    const want = nonRec ? `${opt6.key}=${nonRec.value}` : '';
     check(`6 mock ${m} page ${p} loads ${fileOf(m, p)} with the values`, s && isAt(s, fileOf(m, p)) && s.search.includes(want) && s.search.includes('dock=0'), s && (s.file + s.search));
   }
-  if (nonRec) await clickViewer(cfg.options[0].key, (cfg.options[0].choices.find((c) => c.rec) || cfg.options[0].choices[0]).value);
+  if (nonRec) await clickViewer(opt6.key, (opt6.choices.find((c) => c.rec) || opt6.choices[0]).value);
   // 7 and 15. Width toggle; no sideways scroll at either width.
   await clickViewer('__width', 'phone');
   const ph = await waitFor(IN_MOCK, MOCK_STATE, (v) => v.w === cfg.phoneWidth, 4000);
@@ -234,13 +304,16 @@ async function viewerChecks() {
   const dt = await waitFor(IN_MOCK, MOCK_STATE, (v) => v.w === want, 4000);
   check(`7 desktop width gives ${want}`, dt && dt.w === want, dt && dt.w);
   check('15 no sideways scroll at desktop width', dt && dt.sw <= dt.w, dt && { scrollWidth: dt.sw, innerWidth: dt.w });
-  // 12. Number keys (real key presses).
-  await evalIn(IN_VIEWER, `document.querySelector('.osh-root input[name="__mock"]:checked').focus()`);
+  // 12. Number keys (real key presses). Without the focus they need, no key is sent: it could act
+  // in another frame, so only the named failure is reported.
   const second = cfg.mocks[1];
-  if (second) {
+  const focused12 = second ? await focusFrame(IN_VIEWER) : null;
+  if (second && focused12 === null) check('12 keys reach the viewer', false, NO_FRAME);
+  else if (second) {
+    await evalIn(IN_VIEWER, `document.querySelector('.osh-root input[name="__mock"]:checked').focus()`);
     await key('2', 'Digit2', '2');
     const s = await waitFor(IN_MOCK, MOCK_STATE, (v) => v.ready && isAt(v, fileOf(second.value, cur.page)), 6000);
-    check('12 key 2 loads the second mock', s && isAt(s, fileOf(second.value, cur.page)), s && s.file);
+    check('12 key 2 loads the second mock', s && isAt(s, fileOf(second.value, cur.page)), s && { file: s.file, focusedFrame: focused12 });
     cur.mock = second.value;
     await evalIn(IN_VIEWER, `(() => { const t = document.querySelector('.osh-root textarea'); t.value = ''; t.focus(); return 1; })()`);
     await key('1', 'Digit1', '1');
@@ -305,14 +378,19 @@ async function viewerChecks() {
   }
   for (const o of cfg.options) if (applies(o, cur.mock)) await clickViewer(o.key, (o.choices.find((c) => c.rec) || o.choices[0]).value);
   await goto(recMock, cfg.pages[0].value);
-  // 8. Esc closes the sheet; the pill reopens it.
-  await evalIn(IN_VIEWER, `document.querySelector('.osh-root input[name="__mock"]:checked').focus()`);
-  await key('Escape', 'Escape');
-  const closed = await waitFor(IN_VIEWER, `({ open: document.querySelector('.osh-sheet').open, pill: getComputedStyle(document.querySelector('.osh-pill')).display })`, (v) => !v.open, 3000);
-  check('8 Esc closes the sheet', closed && !closed.open && closed.pill !== 'none', closed);
-  await evalIn(IN_VIEWER, `(document.querySelector('.osh-pill').click(), 1)`);
-  const reopened = await evalIn(IN_VIEWER, `document.querySelector('.osh-sheet').open`);
-  check('8 the pill reopens it', reopened === true, reopened);
+  // 8. Esc closes the sheet; the pill reopens it. Without the focus Esc needs, the sequence is skipped
+  // (as in 12) and only the named failure is reported.
+  const focused8 = await focusFrame(IN_VIEWER);
+  if (focused8 === null) check('8 keys reach the viewer', false, NO_FRAME);
+  else {
+    await evalIn(IN_VIEWER, `document.querySelector('.osh-root input[name="__mock"]:checked').focus()`);
+    await key('Escape', 'Escape');
+    const closed = await waitFor(IN_VIEWER, `({ open: document.querySelector('.osh-sheet').open, pill: getComputedStyle(document.querySelector('.osh-pill')).display })`, (v) => !v.open, 3000);
+    check('8 Esc closes the sheet', closed && !closed.open && closed.pill !== 'none', closed && { ...closed, focusedFrame: focused8 });
+    await evalIn(IN_VIEWER, `(document.querySelector('.osh-pill').click(), 1)`);
+    const reopened = await evalIn(IN_VIEWER, `document.querySelector('.osh-sheet').open`);
+    check('8 the pill reopens it', reopened === true, reopened);
+  }
   // 9. Queue without Lavish shows the fallback.
   const st = await evalIn(IN_VIEWER, `(async () => { if (window.lavish) return 'lavish present'; document.querySelector('.osh-form').requestSubmit(); await new Promise((r) => setTimeout(r, 200)); return document.querySelector('[data-osh-status]').textContent; })()`);
   check('9 queue without Lavish shows the copy fallback', st === 'lavish present' || /not running/.test(st || ''), st);
@@ -324,7 +402,7 @@ async function viewerChecks() {
 async function dockChecks(cfg, dockZeroUrl) {
   const s = await waitFor(IN_MOCK, MOCK_STATE, (v) => v.ready, 10000);
   if (!s) throw new SetupError('the mock never loaded for the dock checks');
-  cfg ||= await evalIn(IN_MOCK, `JSON.parse(JSON.stringify(VIEWER_CONFIG))`);
+  cfg = lists(cfg || await evalIn(IN_MOCK, `JSON.parse(JSON.stringify(VIEWER_CONFIG))`));
   const mock = await evalIn(IN_MOCK, 'MockLive.mock');
   const o0 = await evalIn(IN_MOCK, 'self.origin');
   check('14 dock: the mock runs at an opaque origin', o0 === 'null', o0);
@@ -334,8 +412,13 @@ async function dockChecks(cfg, dockZeroUrl) {
   const applies = (o) => !o.only || o.only.includes(mock);
   for (const o of cfg.options) {
     if (!applies(o)) {
-      const dis = await evalIn(IN_MOCK, `document.querySelector('.osh-root [data-row="${o.key}"]').disabled`);
-      check(`14 dock: ${o.key} disabled under mock ${mock}`, dis === true, dis);
+      // Shown (dimmed) and compact in the dock: every visible choice chip of the row is at most 24 px
+      // tall (the dock CSS sets 20 px) and shorter than the shortest visible chip of an enabled row.
+      // Compared on the measured (unrounded) heights; rounded only for the printed values. A dock always
+      // has an enabled row to compare with (its Verdict row), even when no option applies to this mock.
+      const dis = await evalIn(IN_MOCK, `(() => { const r = document.querySelector('.osh-root [data-row="${o.key}"]'); const hs = (rows) => rows.flatMap((x) => [...x.querySelectorAll('.osh-segs span')]).map((e) => e.getBoundingClientRect().height).filter((h) => h > 0); const mine = hs([r]); const on = hs([...document.querySelectorAll('.osh-root fieldset.osh-row:not([disabled])')]); return { disabled: r.disabled, h: r.getBoundingClientRect().height, disabledMax: mine.length ? Math.max(...mine) : 0, enabledMin: on.length ? Math.min(...on) : null }; })()`);
+      const BOUND = 24, r1 = (x) => (x === null ? null : Math.round(x * 100) / 100);
+      check(`14 dock: ${o.key} disabled under mock ${mock}, shown and compact`, dis && dis.disabled === true && dis.h > 0 && dis.disabledMax > 0 && dis.disabledMax <= BOUND && (dis.enabledMin === null || dis.disabledMax < dis.enabledMin), dis && { disabled: dis.disabled, h: r1(dis.h), disabledMax: r1(dis.disabledMax), enabledMin: r1(dis.enabledMin), bound: BOUND });
       continue;
     }
     for (const c of o.choices) {
@@ -356,6 +439,20 @@ async function dockChecks(cfg, dockZeroUrl) {
   check('14 dock: note, verdict and queue button inside the window', form && form.note && form.verdict && form.queue && /final pick/i.test(form.label || ''), form);
   const fit = await evalIn(IN_MOCK, fitExpr('.osh-sheet'));
   check('14 dock: every sheet control inside the window', fit && fit.n > 0 && !fit.out.length, fit);
+  // A change made by the mock itself (its own control calls MockLive.set) shows in the sheet.
+  const sync = cfg.states.find((x) => !x.reload);
+  if (sync) {
+    await evalIn(IN_MOCK, `(MockLive.set(${JSON.stringify(sync.key)}, ${JSON.stringify(sync.on)}), 1)`);
+    const on = await waitFor(IN_MOCK, `document.querySelector('.osh-root input[name="${sync.key}"]')?.checked`, (v) => v === true, 3000);
+    await evalIn(IN_MOCK, `(MockLive.set(${JSON.stringify(sync.key)}, ${JSON.stringify(sync.off)}), 1)`);
+    const off = await waitFor(IN_MOCK, `document.querySelector('.osh-root input[name="${sync.key}"]')?.checked`, (v) => v === false, 3000);
+    check(`14 dock: ${sync.key} set by the mock itself shows in the sheet`, on === true && off === false, { on, off });
+  }
+  // A click outside the open sheet closes it and leaves focus where the click put it.
+  await evalIn(IN_MOCK, `(document.querySelector('.osh-sheet').open || document.querySelector('.osh-pill').click(), 1)`);
+  const outside = await evalIn(IN_MOCK, `(async () => { const was = document.querySelector('.osh-sheet').open; document.body.dispatchEvent(new MouseEvent('click', { bubbles: true })); await new Promise((r) => setTimeout(r, 100)); return { was, open: document.querySelector('.osh-sheet').open, pillFocused: document.activeElement === document.querySelector('.osh-pill') }; })()`);
+  check('14 dock: a click outside closes the sheet', outside && outside.was === true && outside.open === false && outside.pillFocused === false, outside);
+  await evalIn(IN_MOCK, `(document.querySelector('.osh-pill').click(), 1)`);
   const sw = await mockState();
   check('15 dock: no sideways scroll at 1080', sw && sw.sw <= sw.w, sw && { scrollWidth: sw.sw, innerWidth: sw.w });
   // A read-once state reloads the docked page and keeps every parameter it was opened with
@@ -380,85 +477,110 @@ async function dockChecks(cfg, dockZeroUrl) {
   }
 }
 
-// ---------- Main ----------
-let code = 0;
-try {
-  if (!chrome) throw new SetupError('Chrome not found: set CHROME_PATH');
-  if (PORTABLE) {
-    if (!fs.existsSync(PORTABLE)) throw new SetupError(`--portable: ${PORTABLE} not found`);
-    tmpPortable = fs.mkdtempSync(path.join(os.tmpdir(), 'live-viewer-portable-'));
-    fs.copyFileSync(PORTABLE, path.join(tmpPortable, 'page.html'));
-    ROOT = tmpPortable;
-  }
-  OURS = ourNames(ROOT);
-  if (!URL_ARG) { server = await serve(ROOT); BASE = `http://127.0.0.1:${server.address().port}`; }
-  proc = spawn(chrome, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', `--window-size=${W},${H}`, 'about:blank'], { stdio: 'ignore' });
-  let port;
-  for (let i = 0; i < 100 && !port; i++) { await sleep(100); try { port = Number(fs.readFileSync(path.join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0]); } catch {} }
-  if (!port) throw new SetupError('Chrome did not start');
-  const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
-  const page = list.find((t) => t.type === 'page');
-  if (!page) throw new SetupError('no page target');
-  ws = new WebSocket(page.webSocketDebuggerUrl);
-  await new Promise((r, j) => { ws.addEventListener('open', r, { once: true }); ws.addEventListener('error', () => j(new SetupError('debugger connection failed')), { once: true }); });
-  ws.addEventListener('message', onMessage);
-  await send('Runtime.enable'); await send('Page.enable'); await send('Network.enable');
-  await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
-  await send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: true, flatten: true });
+// ---------- Framing-page protocol (one mock framed by the harness with dock=0) ----------
+async function frameChecks(cfg, url) {
+  await send('Page.navigate', { url });
+  const s = await waitFor(IN_MOCK, MOCK_STATE, (v) => v.ready, 10000);
+  if (!s) throw new SetupError('the mock never loaded for the framing checks');
+  const msgs = await waitFor(IN_HARNESS, `JSON.parse(JSON.stringify(window.__got || []))`, (v) => v.some((m) => m.type === 'mock-ready'), 5000) || [];
+  const ready = msgs.find((m) => m.type === 'mock-ready');
+  const hs = await evalIn(IN_MOCK, `typeof MockLive.handshake === 'function' ? MockLive.handshake() : null`);
+  if (hs && hs.called) check('17 frame: with reviewNav the page announces mock-ready after MockLive.homeReady()', !!ready && ready.nav === 'e2e' && !msgs.some((m) => m.type === 'mock-nav'), { messages: msgs.map((m) => m.type), handshake: hs });
+  else console.log('note: 17 this page does not call MockLive.homeReady(), so it never announces mock-ready under reviewNav; fine unless a framing page waits on it');
+  const k = cfg.states.find((x) => !x.reload) || null;
+  if (!k) return;
+  await evalIn(IN_MOCK, `(MockLive.set(${JSON.stringify(k.key)}, ${JSON.stringify(k.on)}), 1)`);
+  const changed = (await waitFor(IN_HARNESS, `JSON.parse(JSON.stringify(window.__got || []))`, (v) => v.some((m) => m.type === 'mock-changed'), 3000) || []).find((m) => m.type === 'mock-changed');
+  check(`17 frame: ${k.key} set inside the page is reported with its time`, changed && changed.values?.[k.key] === k.on && typeof changed.at?.[k.key] === 'number' && changed.nav === 'e2e', changed);
+  const post = (at) => evalIn(IN_HARNESS, `(document.querySelector('iframe').contentWindow.postMessage({ type: 'mock-set', nav: 'e2e', values: { ${JSON.stringify(k.key)}: ${JSON.stringify(k.off)} }, at: { ${JSON.stringify(k.key)}: ${at} } }, '*'), 1)`);
+  await post(1);
+  await sleep(300);
+  const kept = await evalIn(IN_MOCK, `document.documentElement.dataset[${JSON.stringify(toDs(k.key))}]`);
+  check(`17 frame: an older pick from the framing page does not overwrite ${k.key}`, kept === k.on, kept);
+  await post('Date.now() + 60000');
+  const took = await waitFor(IN_MOCK, `document.documentElement.dataset[${JSON.stringify(toDs(k.key))}]`, (v) => v === k.off, 3000);
+  check(`17 frame: a newer pick from the framing page applies`, took === k.off, took);
+}
 
-  if (PORTABLE) {
-    await send('Page.navigate', { url: `${BASE}/page.html` });
-    await sleep(4000);
-    check('portable: every request loads', !failures.length, failures);
-    check('portable: no script error', !scriptErrors.length, scriptErrors);
-  } else {
-    if (URL_ARG) OURS = ourNames(ROOT);
-    const start = URL_ARG || `${BASE}/tools/sandbox-test.html`;
-    await send('Page.navigate', { url: start });
-    // The viewer wins whenever it exists (its framed mock also matches IN_MOCK); a mock alone
-    // counts only once it has finished loading with no viewer around it.
-    let hasViewer = null;
-    for (const end = Date.now() + 15000; Date.now() < end && !hasViewer;) {
-      if (await evalIn(IN_VIEWER, `'viewer'`)) hasViewer = 'viewer';
-      else if (await evalIn(IN_MOCK, `document.readyState === 'complete' ? 'mock' : undefined`)) { await sleep(1000); hasViewer = (await evalIn(IN_VIEWER, `'viewer'`)) || 'mock'; }
-      else await sleep(200);
+// ---------- Main ----------
+const count = () => `${results.filter((r) => r.ok).length}/${results.length} checks passed`;
+const LIMIT_S = usageError ? null : timeLimitArg(argv, 180);
+// A usage error is reported and the run never starts (exit 2): chrome-run's exit path stays the only exit.
+if (usageError || LIMIT_S === null) { console.error(`${usageError || '--time-limit takes whole seconds from 1 to 86400'}\n${USAGE}`); process.exitCode = 2; }
+else runTool({ name: 'sandbox-e2e', limitMs: LIMIT_S * 1000, profilePrefix: 'live-viewer-e2e' }, async (ctx) => {
+  ctx.onTimeout(() => { stopped = true; console.log(`${count()} (stopped by the time limit)`); });
+  // Written once, after cleanup and the time limit are settled, with the exit the tool returns; a
+  // failed write makes the exit 2 (the hook's return value is never used).
+  if (REPORT) ctx.onExit((exit) => {
+    try { fs.writeFileSync(REPORT, JSON.stringify({ when: new Date().toISOString(), url: URL_ARG || BASE, exit, timedOut: ctx.timedOut, results, failures, scriptErrors }, null, 1)); }
+    catch (e) { throw new Error(`could not write the report: ${e.message}`); }
+  });
+  let code = 0;
+  try {
+    if (PORTABLE) {
+      if (!fs.existsSync(PORTABLE)) throw new SetupError(`--portable: ${PORTABLE} not found`);
+      tmpPortable = ctx.tempDir('live-viewer-portable');
+      fs.copyFileSync(PORTABLE, path.join(tmpPortable, 'page.html'));
+      ROOT = tmpPortable;
     }
-    if (!hasViewer) throw new SetupError('neither the viewer (VIEWER_CONFIG and a frame) nor a mock (MockLive) appeared');
-    if (URL_ARG) console.log('note: under --url the checks run inside Lavish\'s frame at DOM level; they do not prove the owner can click through Lavish\'s own UI (its layout gate may still be showing). The owner step proves that.');
-    let cfg = null;
-    if (hasViewer === 'viewer') {
-      await waitFor(IN_MOCK, MOCK_STATE, (v) => v.ready, 15000);
-      cfg = await viewerChecks();
-      if (SHOT) { await sleep(500); const shot = await send('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(SHOT, Buffer.from(shot.data, 'base64')); console.log(`shot: ${SHOT}`); }
-      if (!URL_ARG) {
-        const first = cfg.pages[0].files[(cfg.mocks.find((m) => m.rec) || cfg.mocks[0]).value];
-        await send('Page.navigate', { url: `${BASE}/tools/sandbox-test.html?src=../${encodeURIComponent(first + '?keep=1')}` });
-        await dockChecks(cfg, `${BASE}/tools/sandbox-test.html?src=../${encodeURIComponent(first + '?dock=0')}`);
-      }
+    OURS = ourNames(ROOT);
+    if (!URL_ARG) { server = await serve(ROOT); ctx.onShutdown(() => new Promise((done, fail) => { server.closeAllConnections(); server.close((e) => (e ? fail(e) : done())); })); BASE = `http://127.0.0.1:${server.address().port}`; }
+    const { port } = await ctx.launch({ width: W, height: H });
+    const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+    const page = list.find((t) => t.type === 'page');
+    if (!page) throw new SetupError('no page target');
+    ws = new WebSocket(page.webSocketDebuggerUrl);
+    ctx.onShutdown(() => ws.close());
+    await new Promise((r, j) => { ws.addEventListener('open', r, { once: true }); ws.addEventListener('error', () => j(new SetupError('debugger connection failed')), { once: true }); });
+    ws.addEventListener('message', onMessage);
+    await send('Runtime.enable'); await send('Page.enable'); await send('Network.enable');
+    await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
+    await send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: true, flatten: true });
+
+    if (PORTABLE) {
+      await send('Page.navigate', { url: `${BASE}/page.html` });
+      await sleep(4000);
+      check('portable: every request loads', !failures.length, failures);
+      check('portable: no script error', !scriptErrors.length, scriptErrors);
     } else {
-      await dockChecks(null, null);
-      if (SHOT) { const shot = await send('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(SHOT, Buffer.from(shot.data, 'base64')); console.log(`shot: ${SHOT}`); }
+      if (URL_ARG) OURS = ourNames(ROOT);
+      const start = URL_ARG || `${BASE}/tools/sandbox-test.html`;
+      await send('Page.navigate', { url: start });
+      // The viewer wins whenever it exists (its framed mock also matches IN_MOCK); a mock alone
+      // counts only once it has finished loading with no viewer around it.
+      let hasViewer = null;
+      for (const end = Date.now() + 15000; Date.now() < end && !hasViewer;) {
+        if (await evalIn(IN_VIEWER, `'viewer'`)) hasViewer = 'viewer';
+        else if (await evalIn(IN_MOCK, `document.readyState === 'complete' ? 'mock' : undefined`)) { await sleep(1000); hasViewer = (await evalIn(IN_VIEWER, `'viewer'`)) || 'mock'; }
+        else await sleep(200);
+      }
+      if (!hasViewer) throw new SetupError('neither the viewer (VIEWER_CONFIG and a frame) nor a mock (MockLive) appeared');
+      if (URL_ARG) console.log('note: under --url the checks run inside Lavish\'s frame at DOM level; they do not prove the owner can click through Lavish\'s own UI (its layout gate may still be showing). The owner step proves that.');
+      let cfg = null;
+      if (hasViewer === 'viewer') {
+        await waitFor(IN_MOCK, MOCK_STATE, (v) => v.ready, 15000);
+        cfg = await viewerChecks();
+        if (SHOT) { await sleep(500); const shot = await send('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(SHOT, Buffer.from(shot.data, 'base64')); console.log(`shot: ${SHOT}`); }
+        if (!URL_ARG) {
+          const first = cfg.pages[0].files[(cfg.mocks.find((m) => m.rec) || cfg.mocks[0]).value];
+          await send('Page.navigate', { url: `${BASE}/tools/sandbox-test.html?src=../${encodeURIComponent(first + '?keep=1')}` });
+          await dockChecks(cfg, `${BASE}/tools/sandbox-test.html?src=../${encodeURIComponent(first + '?dock=0')}`);
+          await frameChecks(cfg, `${BASE}/tools/sandbox-test.html?src=../${encodeURIComponent(first + '?dock=0&reviewNav=e2e')}`);
+        }
+      } else {
+        await dockChecks(null, null);
+        if (SHOT) { const shot = await send('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(SHOT, Buffer.from(shot.data, 'base64')); console.log(`shot: ${SHOT}`); }
+      }
+      check('0 no request failed and no script error in the mocks folder', !failures.length && !scriptErrors.length, { failures, scriptErrors });
     }
-    check('0 no request failed and no script error in the mocks folder', !failures.length && !scriptErrors.length, { failures, scriptErrors });
+    code = results.every((r) => r.ok) ? 0 : 1;
+  } catch (e) {
+    if (ctx.timedOut) return 2;
+    console.error(`SETUP ERROR: ${e.message}`);
+    if (failures.length || scriptErrors.length) console.error(JSON.stringify({ failures, scriptErrors }, null, 1));
+    code = 2;
   }
-  code = results.every((r) => r.ok) ? 0 : 1;
-} catch (e) {
-  console.error(`SETUP ERROR: ${e.message}`);
-  if (failures.length || scriptErrors.length) console.error(JSON.stringify({ failures, scriptErrors }, null, 1));
-  code = 2;
-}
-try {
-  const passed = results.filter((r) => r.ok).length;
-  console.log(`${passed}/${results.length} checks passed${code === 2 ? ' (setup error)' : ''}`);
-  if (REPORT) fs.writeFileSync(REPORT, JSON.stringify({ when: new Date().toISOString(), url: URL_ARG || BASE, exit: code, results, failures, scriptErrors }, null, 1));
-} catch (e) {
-  console.error(`could not write the report: ${e.message}`);
-  code = 2;
-} finally {
-  try { ws?.close(); } catch {}
-  if (proc && proc.exitCode === null) { proc.kill('SIGTERM'); await Promise.race([new Promise((r) => proc.once('exit', r)), sleep(3000)]); if (proc.exitCode === null) proc.kill('SIGKILL'); }
-  try { fs.rmSync(profile, { recursive: true, force: true }); } catch {}
-  if (tmpPortable) try { fs.rmSync(tmpPortable, { recursive: true, force: true }); } catch {}
-  server?.close();
-}
-process.exit(code);
+  if (ctx.timedOut) return 2;
+  console.log(`${count()}${code === 2 ? ' (setup error)' : ''}`);
+  return code;
+});

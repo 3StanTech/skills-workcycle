@@ -34,7 +34,7 @@ Third-party code for any type is fetched per project from its own repository wit
 
 ## Comparing types
 
-When more than one type fits, build them as variants of one element on the winning mock: `prototype` per the [skill map](../../implement/references/ui-build/motion.md#skill-map). If the skill is installed, use it; otherwise apply the house rules in `motion.md` and say so. One type per variant, the same content in front, shown as one option in the docked sheet ("Background: none / A / B"), switching instant.
+When more than one type fits, show the candidates on a [suggestion board](coded-mocks.md#suggestion-boards) first (key frames for motion), then build only the owner's picks as variants of one element on the winning mock: `prototype` per the [skill map](../../implement/references/ui-build/motion.md#skill-map). If the skill is installed, use it; otherwise apply the house rules in `motion.md` and say so. One type per variant, the same content in front, shown as one option in the docked sheet ("Background: none / A / B"), switching instant.
 
 ## Live-switch review
 

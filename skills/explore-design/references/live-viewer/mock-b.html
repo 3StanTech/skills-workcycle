@@ -37,9 +37,9 @@
 </main>
 <footer>Hearth Street Bakery is a fictional business used to demonstrate the live viewer.</footer>
 <script src="shared/mock.bundle.js?v=235ef2ecfb"></script>
-<script src="shared/viewer-config.js?v=9d7e820ecf"></script>
-<script src="shared/options-sheet.js?v=1eda422a21"></script>
-<script src="shared/mock-live.js?v=2881f36313"></script>
+<script src="shared/viewer-config.js?v=638015fe93"></script>
+<script src="shared/options-sheet.js?v=a53f6ed08b"></script>
+<script src="shared/mock-live.js?v=61ed42b86f"></script>
 <script>
   Mock.renderList(document.querySelector('[data-list]'));
   const menuBtn = document.querySelector('[data-menu-btn]'), panel = document.getElementById('more');
@@ -49,6 +49,7 @@
   fold.addEventListener('click', () => { const h = document.getElementById('hours'); h.hidden = !h.hidden; fold.setAttribute('aria-expanded', String(!h.hidden)); });
   // accent and density are styled from html[data-*] in demo.css; menu needs a handler.
   MockLive.init({ apply: { menu: (v) => setMenu(v === 'open') } });
+  MockLive.homeReady(); // after init and first layout: a framing page that waits on mock-ready may show it
 </script>
 </body>
 </html>

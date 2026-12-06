@@ -14,7 +14,7 @@
 //  - bundle (tools/prep.config.json "bundle": src, mods, data, expose, out): the listed ES modules
 //    become one classic script exposing window.Mock, JSON files embedded as window.__MOCK_DATA[name];
 //  - every page (*.html anywhere under the folder except tools/, classic/, node_modules/ and dot
-//    folders; or config "pages" globs): module scripts become classic defer scripts in classic/
+//    folders, and the review entries listed unedited in tools/review-pages.manifest.json; or config "pages" globs): module scripts become classic defer scripts in classic/
 //    (same order; each module in its own function scope, imports and exports rewired, a module
 //    shared by several entries emitted once and first). The source of each converted script is
 //    kept (an inline module is moved beside its page as <page>.module-<n>.mjs) and recorded in
@@ -36,6 +36,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { ENTRY_NAME, readManifest, entryState } from './review-entry.mjs';
 
 const TOOLS = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.dirname(TOOLS);
@@ -346,6 +347,10 @@ function cssFiles(page, html) {
 }
 
 // ---------- Pages ----------
+// Problems with review entries (tools/review-entry.mjs): an unreadable manifest, an edited entry, a link.
+const entryProblems = new Set();
+let reviewManifest = null;
+try { reviewManifest = readManifest(ROOT); } catch (e) { entryProblems.add(e.message); }
 function listPages() {
   const skip = new Set(['tools', 'node_modules', 'classic']);
   const srcDir = cfg.bundle ? path.join(ROOT, cfg.bundle.src || 'shared/src') : null;
@@ -354,14 +359,29 @@ function listPages() {
     for (const e of fs.readdirSync(d, { withFileTypes: true })) {
       if (e.name.startsWith('.')) continue;
       const p = path.join(d, e.name);
-      if (e.isDirectory()) { if (!(d === ROOT && skip.has(e.name)) && e.name !== 'classic' && e.name !== 'node_modules' && p !== srcDir) walk(p); }
+      if (d === ROOT && ENTRY_NAME.test(e.name)) found.push(p); // judged below, whatever it is (folder, link, .HTML)
+      else if (e.isDirectory()) { if (!(d === ROOT && skip.has(e.name)) && e.name !== 'classic' && e.name !== 'node_modules' && p !== srcDir) walk(p); }
       else if (e.name.endsWith('.html')) found.push(p);
     }
   };
   walk(ROOT);
-  if (!cfg.pages) return found;
+  // Generated review entries resolve their links through <base>, which prep does not read: the
+  // entries listed, unedited, in tools/review-pages.manifest.json are left to tools/review-pages.mjs,
+  // which rebuilds them from the prepared pages. An edited or replaced listed entry, or a link at an
+  // entry name, is a problem; any other review-*.html is a page like the rest.
+  const pages = found.filter((p) => {
+    const name = path.basename(p);
+    if (path.dirname(p) !== ROOT || !ENTRY_NAME.test(name)) return true;
+    const state = reviewManifest ? entryState(ROOT, name, reviewManifest) : 'unlisted';
+    if (state === 'listed-ok') return false;
+    if (state === 'listed-edited') entryProblems.add(`review entry ${name} was edited or replaced; delete it and re-run tools/review-pages.mjs`);
+    else if (state === 'not-regular') entryProblems.add(`${name} is a link, a folder or not a regular file at a review-entry name; replace it with a regular file or delete it`);
+    else return name.endsWith('.html'); // an unlisted regular file is a page like the rest (lower-case .html only, as elsewhere)
+    return false;
+  });
+  if (!cfg.pages) return pages;
   const res = cfg.pages.map((g) => new RegExp('^' + g.split('**').map((part) => part.split('*').map((s) => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('[^/]*')).join('.*') + '$'));
-  return found.filter((p) => res.some((r) => r.test(rel(p))));
+  return pages.filter((p) => res.some((r) => r.test(rel(p))));
 }
 
 // Manifest of converted entries: out (generated classic script) -> page and source.
@@ -518,7 +538,7 @@ function analyse() {
       for (const x of m.matchAll(/\bfetch\s*\(\s*(['"`])/g)) { const st = x.index + x[0].length; const u = code.slice(st, code.indexOf(x[1], st)); if (isLocal(u) || isRootRel(u)) issues.push(`${rel(f)}: local fetch('${u}')`); }
     }
   }
-  return [...new Set(issues)];
+  return [...new Set([...entryProblems, ...issues])];
 }
 
 // ---------- Save: all files fully written first, then renamed back to back ----------
@@ -603,6 +623,7 @@ if (CHECK) {
 }
 bundle();
 const pages = listPages();
+for (const e of entryProblems) errors.push(e);
 for (const p of pages) transformPage(p);
 for (const p of pages) stampPage(p);
 if (nextManifest.length || fs.existsSync(MANIFEST)) {
