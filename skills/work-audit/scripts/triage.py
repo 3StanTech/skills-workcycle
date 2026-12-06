@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Light/Full audit triage verdict for work-audit (stdlib only, any host).
 
-  triage.py --repo <path> [--repo <path> ...]
+  triage.py [--repo <path> ...]                   (default: the current folder's repo)
             (--range <base>..<head> | --worktree | --files <path> [<path> ...])
             [--files-root <dir>] [--base-dir <dir>]      (--files only)
             [--scope-kind session|range|plan|roadmap]   (default: session; range with --range)
@@ -172,7 +172,10 @@ def parse(argv):
     p.add_argument("--json", action="store_true")
     args = p.parse_args(argv)
     if (args.range or args.worktree) and not args.repo:
-        p.error("--range and --worktree need at least one --repo")
+        top = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True)
+        if top.returncode != 0:
+            p.error("--range and --worktree need --repo when the current folder is not in a git repo")
+        args.repo = [top.stdout.strip()]  # default: the repo the command runs in
     if (args.files_root or args.base_dir) and not args.files:
         p.error("--files-root and --base-dir apply to --files only")
     return args

@@ -189,6 +189,18 @@ class TriageTest(unittest.TestCase):
         self.assertEqual(data["verdict"], "FULL")
         self.assertEqual(data["reasons"][0]["rule"], "payments")
 
+    def test_range_without_repo_uses_current_repo(self):
+        repo, rng = self.change({"db/schema.sql": 1})
+        p = subprocess.run([sys.executable, os.path.abspath(SCRIPT), "--range", rng, *NO_CLIENT],
+                           capture_output=True, text=True, cwd=repo)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertIn("VERDICT: FULL", p.stdout)
+        self.assertIn("repos=1 files=1", p.stdout)
+        p = subprocess.run([sys.executable, os.path.abspath(SCRIPT), "--range", rng, *NO_CLIENT],
+                           capture_output=True, text=True, cwd=self.tmp.name)
+        self.assertEqual(p.returncode, 2)
+        self.assertIn("not in a git repo", p.stderr)
+
     def test_bad_range_exit_2(self):
         repo = self.make_repo()
         code, _, err = run("--repo", repo, "--range", "nope..alsonope", *NO_CLIENT)
