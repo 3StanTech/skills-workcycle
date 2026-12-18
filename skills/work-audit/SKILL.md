@@ -29,6 +29,8 @@ Fresh agents verify the work in scope, auto-fix the unambiguous, and leave a cle
 scope = session (default) | range <base>..<head> | plan <path> | roadmap <path>
 ```
 
+Use a depth already chosen after triage without asking twice. A deferral is not a depth choice.
+
 Depth omitted: run triage and ask one depth question with its verdict as the recommended option (skipped when the request says "no questions"; the verdict is then used).
 
 ## Core philosophy
@@ -102,12 +104,12 @@ Phases 0, 1 and 4 run in the main session. The rest go to agents when available,
 ### Phase 0 — Triage and roster (main session)
 
 1. Run `python3 ~/.agents/skills/work-audit/scripts/triage.py` with the scope's repos and `--range`, `--worktree` or `--files` (non-git work: add `--base-dir <snapshot>` to count real diff lines; `--scope-kind plan|roadmap` when relevant; pass each client root listed under `work-audit client roots` in `~/.agents/local/workcycle.md` as `--client-root`, none when absent). Print its three lines verbatim in chat. The owner may override the verdict.
-2. **Roster**, first hit wins: a tier named in the request, then the plan's Orchestration Reviewer column (the auditor), then a question to the owner (model + effort, offering the tiers `python3 ~/.agents/skills/stance/scripts/route.py menu` lists, none preselected; read-only, lane A). Fixer: the plan's named implementer, else asked. Re-check: the auditor tier (any family). "Reviews" or "reviewer" in the request or plan means the auditor.
+2. **Roster**, first hit wins: a tier named in the request, then the plan's Orchestration Reviewer field (legacy plans may name the auditor in a column), then a question to the owner (model + effort, offering the tiers `python3 ~/.agents/skills/stance/scripts/route.py menu` lists, none preselected; read-only, lane A). Fixer: the plan's named implementer, else asked. Re-check: the auditor tier (any family). "Reviews" or "reviewer" in the request or plan means the auditor.
 3. **Release authority:** from the request; default never commit. **Live targets:** those the plan lists; default none.
 4. The auditor is always named by the owner (request, plan Reviewer, or a question). Otherwise ask **only** for values still missing (a tier nobody named, or uncertain scope). When all are known, ask nothing. Anything the request states is not asked again.
 5. **Plan-only turn:** read-only auditors (lane A) still run; fixes wait for a later typed `/work-audit`.
 
-**Fallback:** if `route.py` or the helper route is unavailable, the main session runs the lenses as sequential read-only passes, then fixes, and the report says "sequential, no Orchestration".
+**Fallback:** if `route.py` or the agent route is unavailable, the main session runs the lenses as sequential read-only passes, then fixes, and the report says "sequential, no Orchestration".
 
 ### Phase 1 — Build the brief (main session)
 
@@ -149,7 +151,7 @@ Auditors per the depth table, each with its lenses. They read freely, follow rip
 
 When the brief lists incident checklist items, the auditor returns one line per item (`<id> · holds | broken · <evidence>`); a broken item is a finding like any other.
 
-**Live walk:** when the scope has live targets, the dispatcher runs the browser walks itself; helpers never do.
+**Live walk:** when the scope has live targets, the dispatcher runs the browser walks itself; agents never do.
 
 ### Phase 4 — Triage (main session)
 
@@ -176,7 +178,7 @@ The re-check (auditor tier) confirms fixes hold and nothing new broke, **by exec
 - **Class sweep (before any second fix, Light or Full, bump or not).** For each leftover the fixer first writes, in the findings file's Fixes section: whether it is an instance or a design flaw; the failure class in one line; every sibling it can name (other input forms, orderings, repeats, negations, empty cases). It fixes all of them in one pass and lists them for the auditor to probe. A design flaw is reported to the owner before any fix.
 - **Effort bump (once per audit).** Trigger: the first re-check marks any item PARTIAL, NOT FIXED, or NEW caused by a fix. A coverage gap alone is not a trigger: rerun the engine. Action: the leftover fixes run one effort level higher on the same model (the next entry after the fixer's current effort in that model's list from `route.py menu`). The owner gets one line, not a question: "Re-check 1 left N items; fixing at <model> <effort+1>". Then the auditor re-checks again.
   - Delegated fixer: relaunch that fixer's task at the raised effort with the leftovers, the class sweep and both reports.
-  - Session fixer (Chillin): hand the leftovers to one helper, same model, one level up, with a context packet (stance templates). The session stays integration owner, applies nothing itself to the leftover files while the helper owns them, and re-runs acceptance.
+  - Session fixer (Chillin): hand the leftovers to one agent, same model, one level up, with a context packet (stance templates). The session stays integration owner, applies nothing itself to the leftover files while the agent owns them, and re-runs acceptance.
   - Log it at close: `route.py log … --repaired-by fresh-helper --note "effort-bump <from>→<to>"`.
 - **When the bump does not apply, ask the owner** (redesign / escalate to Full / a tier they name / accept as open): the fixer is already at the model's top level; the second re-check also leaves items; or `route.py` is unavailable. There is no second automatic bump. When the same file or function produced leftovers twice, recommend "stop and redesign" and say why. A standing go to commit and push covers releasing verified work, not deciding what counts as verified.
 

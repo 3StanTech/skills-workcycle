@@ -10,7 +10,7 @@ It lives outside every product repo (only a private workcycle repo may track it)
 ## Interrupted <YYYY-MM-DD HH:MM> (urgent stop)
 
 - **Goal:** <one line>
-- **In flight:** <half-done step; uncommitted edits at `file:line`; helpers or servers left running>
+- **In flight:** <half-done step; uncommitted edits at `file:line`; agents or servers left running>
 - **Git snapshot:** <branch>, HEAD `<sha>`, <dirty files>
 - **Next action:** <the single first step for the resume session>
 - **Paste:** `resume from <this file's path>`
@@ -48,7 +48,7 @@ It lives outside every product repo (only a private workcycle repo may track it)
 
 - <question>: <who decides>
 
-## Environments and helpers (no secrets)
+## Environments and agents (no secrets)
 
 - <server, test database, runner or harness, with paths; owner-only secret files by path only>
 

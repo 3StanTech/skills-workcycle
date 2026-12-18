@@ -172,6 +172,8 @@ def parse_args():
     p.add_argument(
         "--text", action="store_true", help="print a human summary instead of JSON"
     )
+    p.add_argument("--require-decisions", action="store_true", help="expect a new plan header")
+    p.add_argument("--closeout", action="store_true", help="include Git inventory for --repo")
     return p.parse_args()
 
 
@@ -234,6 +236,126 @@ def git(repo, *args):
     return r.stdout.strip() if r.returncode == 0 else None
 
 
+def visible_plan_lines(lines):
+    """Skip code, quotes and comments before interpreting any heading or field."""
+    fence = ""
+    comment = False
+    for n, line in enumerate(lines, 1):
+        if fence:
+            if re.fullmatch(r" {0,3}" + fence[0] + "{%d,}" % len(fence) + r"\s*", line):
+                fence = ""
+            continue
+        if not comment:
+            if line.expandtabs(4).startswith("    ") or line.lstrip().startswith(">"):
+                continue
+            opening = re.match(r" {0,3}([\x60]{3,}|~{3,})", line)
+            if opening:
+                fence = opening[1]
+                continue
+
+        # A comment may hide a heading or fence and may end mid-line.
+        if comment:
+            _, end, line = line.partition("-->")
+            if not end:
+                continue
+            comment = False
+        line = re.sub(r"<!--.*?-->", "", line)
+        line, start, _ = line.partition("<!--")
+        comment = bool(start)
+        if not line.expandtabs(4).startswith("    ") and not line.lstrip().startswith(">"):
+            yield n, re.sub(r"\*\*|__|\x60", "", line.strip())
+
+
+def plan_lines(lines):
+    """Yield visible records outside example subtrees in their owning section."""
+    section = ""
+    example = 0
+    for n, line in visible_plan_lines(lines):
+        heading = re.match(r"^(#{1,6})\s+(.+)", line)
+        if heading:
+            level = len(heading[1])
+            title = re.sub(r"\s+#+$", "", heading[2]).lower()
+            if example and level > example:
+                continue
+            example = level if level >= 2 and re.search(r"\bexamples?\b", title) else 0
+            if level == 2:
+                section = "verification scenarios" if title == "verification scenarios (owner-approved)" else title
+            continue
+        if not example:
+            yield section, n, re.sub(r"^[-*] +", "", line)
+
+
+def check_decisions(records, status, args, warnings):
+    def fields(section, label):
+        return [(n, text.partition(":")[2].strip()) for area, n, text in records
+                if area == section and text.lower().startswith(label.lower() + ":")]
+
+    marker = fields("", "Decision checks")
+    if not marker and not args.require_decisions:
+        return
+    if [v for _, v in marker] != ["1"]:
+        warnings.append("decision: header needs one Decision checks: 1")
+    state = re.split(r"\W", (status or "").strip("* ").lower(), maxsplit=1)[0]
+    if state == "draft" and not args.closeout:
+        return
+    complete = state in {"implemented", "done", "closed", "complete"}
+    verification = "verification scenarios"
+    for section, label, pattern, remedy in (
+        ("orchestration", "Reviewer", r"[\w.-]+ +(?:low|medium|high|xhigh|max|ultra|persistent)", "named model and effort"),
+        ("orchestration", "Audit depth", r"light|full|ask after triage", "Light, Full or ask after triage"),
+        (verification, "Approval", r"approved +\d{4}-\d\d-\d\d +.+", "approved YYYY-MM-DD and chat reference"),
+    ):
+        entries = fields(section, label)
+        values = {v.lower() for _, v in entries}
+        value = next(iter(values), "")
+        valid = re.fullmatch(pattern, value) or re.fullmatch(r"exempt +.+ +by +.+", value)
+        if len(entries) != 1 or not valid or re.search(r"\b(tbd|pending|unknown|unresolved|placeholder|todo)\b|<.*>", value):
+            location = ", ".join(str(n) for n, _ in entries) or section
+            warnings.append(f"decision: {label} ({location}) needs {remedy} or Exempt reason by source")
+
+    scenarios = {}
+    duplicates = set()
+    for area, n, text in records:
+        if area == "step-by-step tasks" and text.lower().startswith("decision (open)"):
+            warnings.append(f"decision: line {n} resolve the open step decision")
+        if area == verification:
+            match = re.match(r"\[([ xX])\]\s+(S\d+)\b", text)
+            if match:
+                if match[2] in scenarios:
+                    duplicates.add(match[2])
+                scenarios[match[2]] = match[1].lower() == "x"
+    for key in sorted(duplicates):
+        warnings.append(f"decision: use a unique scenario ID for {key} in Verification scenarios")
+    if not complete:
+        return
+    if not scenarios and not any(v.lower().startswith("exempt ") for _, v in fields(verification, "Approval")):
+        warnings.append("closeout: list required scenarios as [x] S1 etc. with results")
+    for key, checked in scenarios.items():
+        results = fields("implementation notes", key)
+        if key not in duplicates and (not checked or len(results) != 1 or not re.match(r"passed\b", results[0][1], re.I)):
+            warnings.append(f"closeout: reconcile {key} checkbox and one passed result in Implementation Notes")
+
+
+def closeout_status(repo, warnings, info):
+    try:
+        data = subprocess.check_output(
+            ["git", "-C", repo, "status", "--porcelain=v1", "-z", "--untracked-files=all"],
+            stderr=subprocess.DEVNULL, timeout=20)
+    except (OSError, subprocess.SubprocessError):
+        warnings.append("closeout: Git status unavailable, reconcile manually")
+        return
+    entries = iter(data.split(b"\0"))
+    changes = []
+    for item in entries:
+        if item:
+            change = repr(os.fsdecode(item))
+            if b"R" in item[:2] or b"C" in item[:2]:
+                change += " from " + repr(os.fsdecode(next(entries)))
+            changes.append(change)
+    info.append(f"closeout: {len(changes)} changes in {repo}")
+    info.extend(changes)
+
+
 def main():
     a = parse_args()
     path = os.path.abspath(os.path.expanduser(a.file))
@@ -254,7 +376,12 @@ def main():
     continuity = kind in ("roadmap", "handoff")
 
     # header
+    records = list(plan_lines(lines)) if kind == "plan" else []
     status = header_field(text, "Status")
+    if kind == "plan" and (a.require_decisions or any(
+            not area and line.lower().startswith("decision checks:") for area, _, line in records)):
+        status = next((line.partition(":")[2].strip() for area, _, line in records
+                       if not area and line.lower().startswith("status:")), None)
     updated = header_field(text, "Last updated")
     if not status:
         if kind != "mocks":
@@ -567,6 +694,11 @@ def main():
         warnings.append(
             f"header: Last updated {updated_date} is older than the newest log entry {newest_log}"
         )
+
+    if kind == "plan":
+        check_decisions(records, status, a, warnings)
+    if a.closeout and a.repo:
+        closeout_status(os.path.expanduser(a.repo), warnings, info)
 
     # repo checks
     if a.repo:

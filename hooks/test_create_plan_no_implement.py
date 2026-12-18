@@ -41,7 +41,7 @@ def main():
         {
             "hook_event_name": "PreToolUse",
             "session_id": "test-create-plan-hook",
-            "prompt": "/create-plan compile lavish. orchestrate to grok 4.6 medium supersoldiers",
+            "prompt": "/create-plan compile lavish. orchestrate to grok 4.6 medium tweakin",
             "tool_name": "Bash",
             "tool_input": {"command": WRAPPER + " --model grok-4.6 --effort medium"},
         }
@@ -418,7 +418,7 @@ class CreatePlanGuardWithoutLaunchGuard(Setup):
         code, err = run({
             "hook_event_name": "PreToolUse",
             "session_id": "test-no-launch-guard",
-            "prompt": "/create-plan compile lavish. orchestrate to grok 4.6 medium supersoldiers",
+            "prompt": "/create-plan compile lavish. orchestrate to grok 4.6 medium tweakin",
             "tool_name": "Bash",
             "tool_input": {"command": WRAPPER + " --model grok-4.6 --effort medium"},
         })

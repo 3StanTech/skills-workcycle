@@ -111,7 +111,7 @@ Follow explore's Stage 4: components with effort and dependencies, minimum versi
 
 ```
 /create-plan plans/explore-YYYY-MM-DD-<slug>.md
-implement using <model-id> <effort> <chillin|vibin|supersoldiers>
+implement using <model-id> <effort> <chillin|vibin|tweakin>
 ```
 
 Then print the roster guide (installed model IDs and efforts, the stance lines, the fallback note) per [explore](../explore/SKILL.md) §5 item 6. Carry a roster the user already named verbatim; never pre-fill a tier.

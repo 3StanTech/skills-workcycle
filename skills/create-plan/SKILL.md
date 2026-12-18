@@ -18,7 +18,7 @@ Create a detailed implementation plan that captures full context, rationale, and
 
 You are writing a **plan**, not implementing. Research thoroughly, reason carefully, then write a comprehensive plan document.
 
-**Same-message implementer roster does not waive this.** If the user writes `/create-plan … orchestrate to grok 4.6 medium supersoldiers`, `implement using <model> <effort> <supersoldiers|vibin|chillin>`, or otherwise names Codex/Grok/Claude, effort, or a stance in the same request, that clause names **who should implement later**. It is not permission to edit product source or launch a delegate in this turn. `<model> <effort> reviews` (or "reviewer") names the work-audit auditor and goes in the Reviewer column. Record it in the plan's **Orchestration** section, finish the plan, give the path, name `/implement <path>` as the next step, and stop. Implementation starts only on a later `/implement` (or an explicit "now implement" after the plan exists).
+**Same-message implementer roster does not waive this.** If the user writes `/create-plan … orchestrate to grok 4.6 medium tweakin`, `implement using <model> <effort> <tweakin|vibin|chillin>`, or otherwise names Codex/Grok/Claude, effort, or a stance in the same request, that clause names **who should implement later**. It is not permission to edit product source or launch a delegate in this turn. `<model> <effort> reviews` (or "reviewer") names the work-audit auditor and goes in the authoritative Orchestration Reviewer field. Record it in the plan's **Orchestration** section, finish the plan, give the path, name `/implement <path>` as the next step, and stop. Implementation starts only on a later `/implement` (or an explicit "now implement" after the plan exists).
 
 ---
 
@@ -50,7 +50,11 @@ Ask **at least one round** of clarifying questions before writing the plan, even
 
 Skip this step only when the request explicitly opts out ("no questions", "just plan it"). If more questions surface while writing, ask another round rather than inventing answers.
 
-**Auditor, always:** in this round ask for the final-review auditor (model + effort, two questions, no "(Recommended)" label on a tier) and the audit depth (Light / Full / ask after triage), even when no implementer was named. Offer the tiers `python3 ~/.agents/skills/stance/scripts/route.py menu` lists, none preselected. Skip only what the request already names. Record both in Orchestration. The audit always runs on the owner's machine: when implement runs in a cloud session it pushes the work and hands the audit off (work-audit → Cloud sessions), so a plan meant for a cloud session ends its build steps with that push (owner's go), never with the audit itself.
+Carry confirmed scope, exclusions and the outside check forward. Reopen only changed or conflicting decisions.
+Honor explicit depth. When standing policy says ask after triage, record that directly and never ask about timing.
+Otherwise offer Light, Full or ask after triage if depth is missing.
+
+**Auditor, always:** in this round ask for the final-review auditor (model + effort, two questions, no "(Recommended)" label on a tier), even when no implementer was named. Offer the tiers `python3 ~/.agents/skills/stance/scripts/route.py menu` lists, none preselected. Ask only for missing fields. Respect prior answers and standing policy. Record both in Orchestration. The audit always runs on the owner's machine: when implement runs in a cloud session it pushes the work and hands the audit off (work-audit → Cloud sessions), so a plan meant for a cloud session ends its build steps with that push (owner's go), never with the audit itself.
 
 **Roadmap phase:** always ask, every phase, for the implementer roster (model, effort and stance, unless the request already named them) and for permission before creating test infrastructure (databases, branches, preview deploys), even when the previous phase's answer looks obvious. If a test environment recorded in the roadmap is still valid, offer it as the first option.
 
@@ -80,6 +84,7 @@ Fill every section of the format below. Replace all placeholders with specific, 
 
 **Created:** <YYYY-MM-DD>
 **Status:** Draft
+Decision checks: 1
 **Requirement:** <one-line summary of the requirement>
 
 ---
@@ -219,15 +224,22 @@ Execute these tasks during implementation in the order given.
 
 ## Orchestration
 
-<If the user named no implementer: "Implementer: current session. Stance: <stated or Vibin>. Reviewer: <model> <effort> · Audit depth: <Light | Full | ask after triage>." and nothing else.>
+**Reviewer:** <model ID and effort>
+**Audit depth:** <Light | Full | ask after triage>
+
+Use these fields once. Refer to Reviewer in rows. Label manager, planned route and task state per stance §3.
+For an explicit exemption use “Exempt reason by source” with actual reason and authority.
+
+
+<Without a named implementer add only this line to the fields above: "Implementer: current session. Stance: <stated or Vibin>.">
 
 <If the user named a roster ("implement using <model> <effort> <stance>", "orchestrate to …"), or tasks will be delegated, fill this section so /implement can run it without re-planning. Follow `~/.agents/skills/stance/SKILL.md` for stance defaults, routes and splitting. Each row's tier is the one the owner named (source `named`) or the approved roster's (source `roster`); a task with neither is asked in step 2 (offer `route.py menu`). Classify each task's type, then resolve each row with `python3 ~/.agents/skills/stance/scripts/route.py resolve --task-type <t> --host <host the implementer will run on> --named M:E` (owner-named tier) or `python3 ~/.agents/skills/stance/scripts/route.py resolve --task-type <t> --host <host the implementer will run on> --roster M:E` (roster tier) and copy its model, effort, speed, route and source. Escalation is "ask owner" (asked at the second failure, never pre-set); fallback is the owner's or none. Use concrete model IDs (never aliases; the subagent alias is derived at launch); speed is `standard` unless the user said fast. The planner may propose a cheaper tier for mechanical tasks; the user approves it with the plan.>
 
-**Stance:** <supersoldiers | vibin | chillin> — **Integration owner:** <who merges parallel work> — **Final review:** <planner, or WarFleet reviewing Admiral>
+**Stance:** <tweakin | vibin | chillin> — **Integration owner:** <who merges parallel work> — **Final review:** <planner, or WarFleet reviewing Admiral>
 
-| Wave | Task (step #) | Task type | Model ID | Effort | Speed | Route | Source | Lane | Owned files | Depends on | Allowed checks | Smoke test | Fallback | Escalation | Helper budget | Reviewer |
+| Wave | Task (step #) | Task type | Model ID | Effort | Speed | Route | Source | Lane | Owned files | Depends on | Allowed checks | Smoke test | Fallback | Escalation | Delegation budget | Reviewer |
 | ---- | ------------- | --------- | -------- | ------ | ----- | ----- | ------ | ---- | ----------- | ---------- | -------------- | ---------- | -------- | ---------- | ------------- | -------- |
-| 1 | Step 1 | <mechanical/standard/hard/review/network> | <e.g. claude-sonnet-5-5> | <high> | standard | <subagent / native:codex / headless:claude / headless:codex / headless:grok> | <named/roster> | <A/B/C> | <paths> | — | <headless:claude lane B: permission rules passed as `--allow-tools`, e.g. `Bash(npx vitest run:*)`; otherwise —> | <command, or none> | <tier/route, or none> | ask owner | <helpers, or one-line reason for fewer than the stance default> | <auditor tier for implement's final work-audit; any family; "<model> <effort> reviews" in the request fills it> |
+| 1 | Step 1 | <mechanical/standard/hard/review/network> | <e.g. claude-sonnet-5-5> | <high> | standard | <subagent / native:codex / headless:claude / headless:codex / headless:grok> | <named/roster> | <A/B/C> | <paths> | — | <headless:claude lane B: permission rules passed as `--allow-tools`, e.g. `Bash(npx vitest run:*)`; otherwise —> | <command, or none> | <tier/route, or none> | ask owner | <combined agents and subagents, or one-line reason for fewer than the stance default> | See Reviewer above |
 
 **Readiness** (checked at plan time; fix or ask before marking the plan Ready):
 - [ ] `python3 ~/.agents/skills/stance/scripts/route.py validate` exits 0 (catalogs parse; every family in `families.json` is known)
@@ -259,10 +271,14 @@ Rules: tasks in one wave never share owned files; a task depends only on earlier
 
 ## Verification scenarios (owner-approved)
 
+Approval: approved YYYY-MM-DD in chat <reference>
+Only record actual approval. Number required checkboxes S1, S2 etc.
+
+
 <The 2–5 scenarios the owner approved in step 2, run the way a user would (`~/AGENTS.md` → Testing):>
 
-- [ ] <S1: what runs, the medium-to-hard case, and the artifact it leaves (screenshots, trace, script output)>
-- [ ] <S2: …>
+- [ ] S1: < what runs, the medium-to-hard case, and the artifact it leaves (screenshots, trace, script output)>
+- [ ] S2: < …>
 
 <Then mechanical checks:>
 

@@ -156,6 +156,77 @@ class DocCheck(unittest.TestCase):
     def warns(self, out, prefix):
         return [w for w in out["warnings"] if w.startswith(prefix)]
 
+    def test_plan_decisions_are_scoped_and_advisory(self):
+        doc = PLAN.format(start=start()).replace("Status:** Ready", "Status:** Ready\nDecision checks: 1")
+        doc += """
+## Orchestration
+**Reviewer:** example-model high
+Audit depth: Light
+> Audit depth: Full
+~~~md
+Audit depth: Full
+~~~
+## Verification scenarios
+Approval: approved 2026-12-18 in chat
+- [ ] S1 exercise workflow
+"""
+        for value, count in [(doc, 0), (doc.replace("Light", "TBD"), 1),
+                             (doc.replace("Light", "Light\nAudit depth: Full"), 1),
+                             (doc.replace("Ready", "Implemented (verified)"), 1),
+                             (doc.replace("## Orchestration", "## Orchestration examples"), 2),
+                             (doc.replace("## Verification scenarios", "## Verification scenarios examples"), 1),
+                             (doc.replace("Audit depth: Light", "Audit depth: Light\nAudit depth: Light"), 1),
+                             (doc.replace("Ready", "Implemented") + "- [x] S1 duplicate\n## Implementation Notes\nS1: passed", 1)]:
+            code, out = self.run_check(self.write(value))
+            self.assertEqual(code, 0)
+            self.assertEqual(len(out["warnings"]), count, out)
+
+    def test_only_visible_records_count_for_plan_decisions_and_closeout(self):
+        doc = PLAN.format(start=start()).replace("Ready", "Implemented\nDecision checks: 1")
+        doc += """
+## Orchestration
+**Reviewer:** example-model high
+Audit depth: Light
+## Verification scenarios (owner-approved)
+Approval: approved 2026-12-18 in chat
+- [x] S1 exercise workflow
+## Implementation Notes
+S1: passed
+"""
+        for wrap in ("<!-- {} -->", "<!--\n## Hidden\n```\n{}\n-->", "> {}", "    {}",
+                     " \t{}", "~~~md\n{}\n~~~", "```md\n{}\n```"):
+            for field, expected in (("Decision checks: 1", "header needs"),
+                                    ("**Reviewer:** example-model high", "Reviewer"),
+                                    ("Audit depth: Light", "Audit depth"),
+                                    ("Approval: approved 2026-12-18 in chat", "Approval"),
+                                    ("- [x] S1 exercise workflow", "list required scenarios"),
+                                    ("S1: passed", "reconcile S1")):
+                with self.subTest(wrap=wrap, field=field):
+                    hidden = doc.replace(field, wrap.format(field))
+                    code, out = self.run_check(self.write(hidden), "--require-decisions")
+                    self.assertEqual(code, 0)
+                    self.assertEqual(len(out["warnings"]), 1, out)
+                    self.assertIn(expected, out["warnings"][0])
+
+        nested = doc.replace("**Reviewer:", """### Usage examples for later
+#### Nested
+Reviewer: other high
+##### Deeper
+Audit depth: Full
+### Active choices
+**Reviewer:""").replace("S1: passed", """#### Worked example
+##### Result
+S1: failed
+#### Actual
+S1: passed <!-- rerun -->""")
+        nested = nested.replace("Audit depth: Light", "Audit depth: Light <!-- note -->")
+        for value, count in ((nested, 0), (nested.replace("### Active choices", "#### Still hidden"), 2),
+                             (nested.replace("#### Actual", "##### Still hidden"), 1),
+                             (nested.replace("#### Actual", "#### Actual\nS1: passed"), 1)):
+            code, out = self.run_check(self.write(value), "--require-decisions")
+            self.assertEqual(code, 0)
+            self.assertEqual(len(out["warnings"]), count, out)
+
     # kind detection -------------------------------------------------------
 
     def test_kind_auto_detected_for_every_kind(self):

@@ -27,7 +27,7 @@ Keep it short: skills hold the procedures, this file holds only your preferences
 
 ## Delegation (only if you installed skills-orchestration)
 
-- I name helpers as `implement using <model-id> <effort> <chillin|vibin|supersoldiers>`.
+- I name agents as `implement using <model-id> <effort> <chillin|vibin|tweakin>`.
   When I name nothing, ask me. Never pick a model for me.
 - Always ask me for the auditor (model and effort) that reviews finished work.
 - After a second failed attempt, ask me for the escalation tier. Launch, auth or tier failures

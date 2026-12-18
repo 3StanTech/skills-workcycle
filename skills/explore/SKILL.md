@@ -37,7 +37,7 @@ Explore succeeds when the user reads the restatement and says "yes, that's it", 
 
 Do **not** run all stages autonomously. Present findings at each stage, ask decision-point questions, and wait for responses before proceeding. The only exception is an explicit opt-out in the request ("no questions", "just plan it"). Then compress the stages, write the doc, and list every assumption you made under Discovery Notes.
 
-**Plan-only.** Explore never edits product source. It does not launch implementer delegates or build mocks. If the request names an implementer ("implement using <model> <effort> <supersoldiers|vibin|chillin>", "orchestrate to …"), record it verbatim under **Implementer roster** in the doc, so create-plan can build the Orchestration section. Naming an implementer does not start any work.
+**Plan-only.** Explore never edits product source. It does not launch implementer delegates or build mocks. If the request names an implementer ("implement using <model> <effort> <tweakin|vibin|chillin>", "orchestrate to …"), record it verbatim under **Implementer roster** in the doc, so create-plan can build the Orchestration section. Naming an implementer does not start any work.
 
 ---
 
@@ -277,8 +277,8 @@ Keep it short enough to check at a glance. Mark every claim as **evidence** or *
 6. **Ready-to-paste prompt.** End with the exact next prompt in a code block, **trimmed to what the doc does not already say**:
    - Always: the command and the explore doc path, plus the output plan path if it matters.
    - Only if needed: which components or phases are in this round (when the doc lists more), decisions made after the doc was written, and any gate the user wants that the doc doesn't define.
-   - A last line `implement using <model-id> <effort> <chillin|vibin|supersoldiers>` for the user to fill in, or the roster they already named, verbatim. Never pre-fill a tier: a filled value counts as the user naming it. It is the roster create-plan records in Orchestration, not a go to implement.
-   - Directly under the code block, print a short **roster guide**: (a) the model IDs and efforts available on this machine, from `python3 ~/.agents/skills/stance/scripts/route.py menu` (active families only, per `~/.agents/skills/headless/data/families.json`); without the orchestration bundle say "the session implements itself (Chillin)" instead; (b) one line per stance: chillin = the session works alone (one same-model helper only for an audit effort bump), vibin = up to 3 helpers, supersoldiers = one helper per independent task; (c) "Delete the last line to be asked."
+   - A last line `implement using <model-id> <effort> <chillin|vibin|tweakin>` for the user to fill in, or the roster they already named, verbatim. Never pre-fill a tier: a filled value counts as the user naming it. It is the roster create-plan records in Orchestration, not a go to implement.
+   - Directly under the code block, print a short **roster guide**: (a) the model IDs and efforts available on this machine, from `python3 ~/.agents/skills/stance/scripts/route.py menu` (active families only, per `~/.agents/skills/headless/data/families.json`); without the orchestration bundle say "the session implements itself (Chillin)" instead; (b) one line per stance: chillin = the session works alone (one same-model agent or subagent only for an audit effort bump), vibin = up to 3 agents and subagents combined, tweakin = one agent or subagent per independent task; (c) "Delete the last line to be asked."
    - Never repeat constraints, links, headlines, or rules already recorded in the doc or the project's instruction files. The next agent reads those itself.
 
    Good: `/create-plan plans/explore-2026-09-29-bakery-redesign.md, production rebuild from mock-b.html only.` then, on its own line, `implement using <model-id> medium vibin` (shape only; the user fills the model).

@@ -31,7 +31,7 @@ a new session on any host starts the next stage from its paste line alone.
    A failed probe becomes a doc change (a step, an owner pre-flight item), never "check later".
 6. **Check and stamp.** Run
    `python3 ~/.agents/skills/roadmap/scripts/doc_check.py --text [--kind <kind>] [--repo <repo>] <doc>`.
-   Fix every ERROR; fix each WARN or say why it stays. Then add "cold-start pass <YYYY-MM-DD>" to
+   For new plans include --require-decisions. Fix every ERROR; fix each WARN or say why it stays. Then add "cold-start pass <YYYY-MM-DD>" to
    Start here.
 7. **Next-stage start.** The skill that reads the doc first re-checks its Verified line cheaply
    (HEAD, `git status --short`, the paths it will act on). A mismatch is reported in one line and

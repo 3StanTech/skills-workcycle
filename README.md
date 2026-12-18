@@ -31,7 +31,7 @@ Hooks (`hooks/`) and `scripts/wait-ci-deploy.sh` (bounded wait for CI and deploy
 - Node.js, for `lavish`, `explore-design` and create-plan decision pages (they run the pinned `npx -y lavish-axi@0.1.97`, which downloads on first use). The live viewer's sandbox test and the galaxy measuring tool need Node 22+ and Chrome.
 - Optional: `gh` (and `jq` for the Netlify check) for `scripts/wait-ci-deploy.sh`.
 - Optional: eleven of [Emil Kowalski's skills](https://github.com/emilkowalski/skills), listed in `skills/implement/references/ui-build/motion.md`; the stage skills call them at their moments. Without them the house rules in that file apply. Install line in `skills/explore-design/references/sources.md`.
-- Optional: [`skills-orchestration`](https://github.com/3StanTech/skills-orchestration) for helpers, model routing and headless Claude/Codex/Grok workers. Without it, `implement` runs single-agent in your session.
+- Optional: [`skills-orchestration`](https://github.com/3StanTech/skills-orchestration) for agents, model routing and headless Claude/Codex/Grok workers. Without it, `implement` runs single-agent in your session.
 
 ### 2. Install
 
@@ -94,7 +94,7 @@ Without the file the skills still run; they just have no personal rules to defer
 You never have to configure models. Name them when you want to: the closing prompt of `explore` and `explore-design` ends with a line such as
 
 ```
-implement using <model-id> <effort> <chillin|vibin|supersoldiers>
+implement using <model-id> <effort> <chillin|vibin|tweakin>
 ```
 
 and lists the model IDs installed on your machine. Fill it in, or delete it and the agent asks you. No tier is ever defaulted: every delegated launch, the auditor that reviews finished work, and any escalation after a second failure are yours to name. With `skills-orchestration`, the model menu comes from `route.py menu`, limited to the families you mark active in its per-user `families.json`.
@@ -175,7 +175,7 @@ Lavish and the audit stage stay on your machine: in a cloud session they hand of
 ## Dependencies
 
 - Python 3 and git.
-- `skills-orchestration` is optional. Without it, the Orchestration sections of `create-plan` and `implement` do not apply, `implement` runs single-agent in the session (Chillin semantics, no helpers, no tier resolution), and the create-plan hook skips launch detection.
+- `skills-orchestration` is optional. Without it, the Orchestration sections of `create-plan` and `implement` do not apply, `implement` runs single-agent in the session (Chillin semantics, no agents, no tier resolution), and the create-plan hook skips launch detection.
 - `scripts/wait-ci-deploy.sh` needs `gh`, `timeout` (coreutils; it bounds every `gh` call by `--timeout`), and `jq` for the Netlify check.
 - `explore-design` (refine step and decision pages) and `create-plan` decision pages need Node.js: they run the Lavish review tool with `npx -y lavish-axi@0.1.97` (pinned; bump every call site and `skills/lavish/NOTICE` together). The `/lavish` command is included as `skills/lavish`, adapted from Kun Chen's skill (see Credits and `skills/lavish/NOTICE`).
 

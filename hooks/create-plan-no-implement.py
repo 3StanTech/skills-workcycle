@@ -366,7 +366,7 @@ def main() -> None:
 
     block(
         "BLOCKED: create-plan is plan-only. A same-message implementer roster "
-        "(model, effort, supersoldiers, orchestrate) names who should implement later; "
+        "(model, effort, Tweakin, orchestrate) names who should implement later; "
         "it does not start code. Finish the plan, then run /implement <path> in a new turn.\n"
         "Read-only launches (wrapper --lane A, Explore/Plan agents) are allowed; "
         "writes wait for a later /work-audit or /implement prompt.\n"

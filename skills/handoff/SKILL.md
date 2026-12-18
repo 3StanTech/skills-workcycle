@@ -47,7 +47,7 @@ Elsewhere in these skills `<handoffs-root>` means the workcycle folder when a ro
    - Secrets move to the **secret folder** `<handoffs-root>/.secrets-<slug>/` (dir 0700, files 0600), referenced by path only, never printed. When the workcycle root is a git repo, its `.gitignore` must exclude `.secrets-*/`; check with `git check-ignore` before writing. This is the only place the skills put secret files.
    - Reusable scripts and evidence move to the work folder (`runs/`); without a workcycle root and no roadmap, to `<handoffs-root>`.
    - Launch configs that pointed at the scratchpad are repointed.
-3. **Stop or record running things.** Stop dev servers (`preview_stop`) and background jobs. Record each headless helper in the owning doc as its full registry entry `{"engine","id","task","lane","topic"}`; the resuming session imports those entries per headless contract §3 (imported entries). For in-session subagents, record the packet and a WIP note to relaunch from; they cannot be resumed from a new session. Reset browser viewport emulation.
+3. **Stop or record running things.** Stop dev servers (`preview_stop`) and background jobs. Record each headless agent in the owning doc as its full registry entry `{"engine","id","task","lane","topic"}`; the resuming session imports those entries per headless contract §3 (imported entries). For in-session subagents, record the packet and a WIP note to relaunch from; they cannot be resumed from a new session. Reset browser viewport emulation.
 4. **Verify current state** with cheap checks: `git status --short`, `git branch --show-current`, `git log --oneline -5`, ahead/behind the remote; the plan's `**Status:**`; test branches or databases the next session reuses and their expiry. Anything not checked goes under **Not verified**.
 5. **Run the gate's steps 1–5** (`references/cold-start-gate.md`) on the owning doc: Start here, chat decisions, scratchpad sweep, paths, probes. Read the doc as a fresh session given only its path, on any host, with no roadmap Resume or chat history. Facts from other files the session would otherwise open (other repos' `master.md`, IDs, versions, quotas) are copied in as a short dated list with source paths. A mid-task pause probes beyond the next stage, read-only, recording each result with a date:
 
@@ -78,7 +78,7 @@ Order is set by what is lost first. Do these in strict order.
 
 1. **One write first, within the first minute:** an `## Interrupted <YYYY-MM-DD HH:MM> (urgent stop)` block at the top of the owning doc's Start here, or a handoff file when nothing owns the work (template block). It holds the goal, what was in flight (`file:line`, uncommitted edits, the half-done step), the single next action, the paste line, and `Unverified (urgent stop): §2 steps 4–7`, so the block is complete at any moment.
 2. **Copy scratch secrets and scripts out** in one command (secrets to the secret folder, §2 step 2, ignore check included).
-3. **Stop or record running things** (§2 step 3). Never kill a helper mid-write without recording what it was writing.
+3. **Stop or record running things** (§2 step 3). Never kill an agent mid-write without recording what it was writing.
 4. **Snapshot git state into the block** (branch, HEAD, dirty files). Never commit or push a product repo. Then publish the workcycle docs once (gate step 8, `--stage handoff`, which also carries deferred paths): the early recovery copy, and the only way the block survives a cloud session. Skip the gate-log fold; its rows wait for the next fold.
 5. **If time remains,** run §2 steps 4–6 and step 7's alignment and doc check (not its publish or reply), removing each step from `Unverified (urgent stop)` once done. When none is left, publish a second, final time and reply as §2 step 7 says; otherwise the early copy stands and the resume session runs whatever stays listed first.
 
@@ -89,7 +89,7 @@ When a session starts with "resume from <path>":
 1. Read the doc or handoff fully, then only the files under **Read first**.
 2. If it has an `Interrupted` block, run its `Unverified (urgent stop)` steps first.
 3. Verify current state against git with §2 step 4's checks. If git moved on, say so in one line and trust git.
-4. Open with **Next actions** as a decision-point menu (recommended first), then start work. Remove the `Interrupted` block once its state is folded into Start here.
+4. Show active task, last verified result, blocker if any and next action. Then present **Next actions** as a decision-point menu (recommended first), then start work. Remove the `Interrupted` block once its state is folded into Start here.
 5. When the thread's work is done, set `Status: Done`.
 
 ---
