@@ -138,5 +138,5 @@ Write outputs to the work folder, never inside a product repo, or to the session
 - **Never copy whole source docs.** Distil the goal-defining parts; link the rest.
 - **Never invent status.** Shipped means a SHA is live; Closed means its live check passed.
 - **Never run `/end` on your own initiative** between milestones. The owner's `/end` always folds.
-- **Never skip the per-phase questions:** the implementer roster, and permission before creating test infrastructure.
+- **Never skip the per-phase questions:** the implementer roster, and permission before creating test infrastructure (local disposables need none).
 - **Never let an active doc pass 16 KB** without compacting it. A Closed doc is history; the checker stops enforcing size and compaction.

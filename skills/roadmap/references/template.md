@@ -37,7 +37,7 @@ IDs are permanent: a new decision takes the next number; a replaced one stays, m
 - **D4 Pushes, deploys and production writes:** <the rule, e.g. the owner's explicit go each time>
 - **D5 `/end` milestones:** <when agents suggest a fold>
 
-Asked every phase, never locked: implementer model, effort and stance; permission before creating test infrastructure (databases, branches, preview deploys).
+Asked every phase, never locked: implementer model, effort and stance; permission before creating test infrastructure (databases, branches, preview deploys; local disposables need none).
 
 ## Guarantees every phase must preserve
 
