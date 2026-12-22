@@ -38,15 +38,17 @@ requests that never went through explore are unaffected.
    requirements it does not state.
 3. **Confirm authorization:** the user's current request must authorize
    implementation. A `Draft`, `Ready`, or `Explored` label is not permission.
-4. **Resolve who builds and the stance** before any source change. Record any named
-   implementer; with none named and delegation not otherwise authorized, this session may build.
-   - **Chillin:** the session implements everything itself. One helper is allowed, only for an
-     independent review, a missing capability or the audit effort bump; the final audit has its
-     own auditor. It applies when the request or plan names it, or says sole/session-only
-     implementation or no agents/subagents. An explicit no-delegation instruction also rules out
-     that optional reviewer or capability helper, and headless substitutes.
-   - **Neither a stance nor such a constraint:** announce “No stance was specified, so I’ll use
-     Vibin.” A stance does not select or launch a model.
+4. **Resolve the stance, then who builds,** before any source change. First match wins:
+   - **The request or plan names a stance:** use it.
+   - **It says sole/session-only implementation, or no agents/subagents:** Chillin.
+   - **It says neither:** Vibin, and announce “No stance was specified, so I’ll use Vibin.”
+
+   A stance does not select or launch a model. Record any named implementer; with none named and
+   delegation not otherwise authorized, this session may build, whatever the stance.
+   - **Chillin** means the session implements everything itself. One helper is allowed, only for
+     an independent review, a missing capability or the audit effort bump; the final audit has
+     its own auditor. An explicit no-delegation instruction also rules out that optional reviewer
+     or capability helper, and headless substitutes.
    - **Read `~/.agents/skills/stance/SKILL.md` first** when work is delegated, the stance is
      Vibin or Tweakin, or work-audit Phase 6's effort bump applies; it owns tiers, routes,
      packets, ownership, the failure ladder and the outcome log. A plain Chillin run does not
