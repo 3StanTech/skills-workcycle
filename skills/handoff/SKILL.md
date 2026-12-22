@@ -87,7 +87,7 @@ Order is set by what is lost first. Do these in strict order.
 When a session starts with "resume from <path>":
 
 1. Read the doc or handoff fully, then only the files under **Read first**.
-2. If it has an `Interrupted` block, run its `Unverified (urgent stop)` steps first.
+2. If it has an `Interrupted` block, run its `Unverified (urgent stop)` steps first, unless the block names a phase running beside yours: then say so in one line and leave it to that phase's thread.
 3. Verify current state against git with §2 step 4's checks. If git moved on, say so in one line and trust git.
 4. Show active task, last verified result, blocker if any and next action. Then present **Next actions** as a decision-point menu (recommended first), then start work. Remove the `Interrupted` block once its state is folded into Start here.
 5. When the thread's work is done, set `Status: Done`.
