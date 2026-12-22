@@ -148,7 +148,7 @@ Decision checks: 1
 
 ## Step-by-Step Tasks
 
-<Implementation runs these in the order given; only independent work may overlap.>
+Run these in the order given; only independent work may overlap.
 
 ### Step 1: <task title>
 
