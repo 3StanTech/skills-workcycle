@@ -1,18 +1,14 @@
 // window-check.mjs (explore-design live-viewer template; Node 22+, built-ins only, Chrome over CDP).
-// Opens one page at the review window sizes and lists what is worth a look before the owner sees it.
-//
+// Opens one page at the review window sizes and lists what is worth a look before the owner sees it:
+// photographs showing under half of themselves, text over text, text within 12px of a side, sideways
+// scroll, and pictures that did not load.
 //   node tools/window-check.mjs <page.html | http URL> --out <dir> [--root <dir>]
 //        [--sizes 390x844,1440x900] [--click <selector>]... [--time-limit 120]
 //
-// Lists: photographs showing under half of themselves, text over text, text within 12px of a side,
-// sideways scroll, and pictures that did not load. Writes to <dir>: <page>-<width>x<height>.png (a sheet of
-// window-high screenshots), <page>-crops.png (each listed photograph: the part shown, and where it
-// sits in the whole) and <page>.txt (the list).
-//
-// It lists, it never judges: a good crop and a bad one score the same, so look at every sheet and
-// crop. It sees one state per run (open others with --click, or a ?query or #hash on the page) and
-// nothing in the middle of a transition.
-//
+// Writes to <dir>: <page>-<width>x<height>.png (window-high screenshots), <page>-crops.png (each listed
+// photograph: the part shown, and where it sits in the whole) and <page>.txt (the list).
+// It lists, it never judges: a good crop and a bad one score the same. It sees one state per run (open
+// others with --click, ?query or #hash) and nothing in the middle of a transition.
 // A file is served from --root (default: the folder above tools/ when the page is inside it, else the
 // page's own folder) with dock=0, so review controls stay hidden; a URL is opened as given.
 // Exit 0 when the run finished, whatever it listed; 2 on a setup error or the time limit.
@@ -36,7 +32,7 @@ for (let i = 0; i < argv.length; i++) {
 }
 const one = (f) => opts[f][0];
 const limitS = timeLimitArg(argv, 120);
-const sizes = (one('--sizes') ?? SIZES).split(',').map((s) => /^(\d{3,4})x(\d{3,4})$/.exec(s)?.slice(1).map(Number));
+const sizes = (one('--sizes') ?? SIZES).split(',').map((s) => /^([1-9]\d{2,3})x([1-9]\d{2,3})$/.exec(s)?.slice(1).map(Number));
 const isUrl = /^https?:\/\//.test(pages[0] ?? '');
 const [, filePart, suffix] = /^([^?#]*)(.*)$/.exec(pages[0] ?? '');
 const file = path.resolve(filePart);
@@ -70,39 +66,46 @@ const inPage = (W, H, SIDE) => {
     }
     return out;
   };
-  // The part of a picture on show: its drawn size and place after cover, cut by clipping parents.
-  const picture = (e, src, nw, nh, cover, position) => {
+  // The part of a picture on show: its drawn size and place in the box, cut by the box and by clipping
+  // parents. A parent that scrolls does not cut it: the visitor can reach the rest.
+  const picture = (e, n, src, nw, nh, fit, position) => {
     const b = e.getBoundingClientRect();
     if (b.width < 120 || b.height < 80 || hidden(e)) return null;
-    const s = Math.max(b.width / nw, b.height / nh), dw = cover ? nw * s : b.width, dh = cover ? nh * s : b.height;
+    const fw = b.width / nw, fh = b.height / nh;
+    const s = { cover: Math.max(fw, fh), contain: Math.min(fw, fh), none: 1, 'scale-down': Math.min(1, fw, fh) }[fit], dw = s ? nw * s : b.width, dh = s ? nh * s : b.height;
     // A position is "50% 20px" or "calc(50% + 20px) 0%": percentages are of the room left over.
     const at = position.match(/calc\([^)]*\)|\S+/g).map((v, i) => [...v.matchAll(/([+-] )?(-?[\d.]+)(%|px)/g)].reduce((sum, [, sign, n, unit]) => sum + (sign === '- ' ? -n : +n) * (unit === '%' ? (i ? b.height - dh : b.width - dw) / 100 : 1), 0));
-    let l = b.left, r = b.right, t = b.top, m = b.bottom;
-    up(e.parentElement, (n, c) => {
-      if (n === document.body || n === document.documentElement) return true;
-      const q = n.getBoundingClientRect();
+    const L = b.left + at[0], T = b.top + at[1];
+    let l = Math.max(b.left, L), r = Math.min(b.right, L + dw), t = Math.max(b.top, T), m = Math.min(b.bottom, T + dh);
+    up(e.parentElement, (p, c) => {
+      if (p === document.body || p === document.documentElement) return true;
+      const q = p.getBoundingClientRect();
       if (/hidden|clip/.test(c.overflowX)) { l = Math.max(l, q.left); r = Math.min(r, q.right); }
       if (/hidden|clip/.test(c.overflowY)) { t = Math.max(t, q.top); m = Math.min(m, q.bottom); }
       return false;
     });
     const vw = r - l, vh = m - t;
     if (vw < 40 || vh < 40) return null;
-    const x = l - b.left - at[0], y = t - b.top - at[1];
-    return { src, where: label(e), share: Math.round(vw * vh / (dw * dh) * 100), dw, dh, x, y, vw, vh };
+    return { n, src, where: label(e), share: vw * vh / (dw * dh) * 100, dw, dh, x: l - L, y: t - T, vw, vh };
   };
   return {
     async pictures() {
       const list = [], missing = [], jobs = [];
       const natural = (src) => new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; setTimeout(() => res(null), 5000); });
-      for (const i of document.images) {
+      // One computed list per layer: commas inside brackets or quotes do not separate layers.
+      const layers = (v) => v.match(/(?:[^,(]|\((?:[^()"]|"[^"]*"|\([^()]*\))*\))+/g).map((x) => x.trim());
+      [...document.images].forEach((i, n) => {
         const c = getComputedStyle(i), src = i.currentSrc || i.src;
-        if (i.naturalWidth) list.push(picture(i, src, i.naturalWidth, i.naturalHeight, c.objectFit === 'cover', c.objectPosition));
+        if (i.naturalWidth) list.push(picture(i, n, src, i.naturalWidth, i.naturalHeight, c.objectFit, c.objectPosition));
         else if (src && !hidden(i)) missing.push(src);
-      }
-      for (const e of document.querySelectorAll('body, body *')) {
-        const c = getComputedStyle(e), src = /url\("([^"]+)"\)/.exec(c.backgroundImage)?.[1]; // often under a gradient layer
-        if (src && c.backgroundSize.includes('cover')) jobs.push(natural(src).then((i) => (i ? list.push(picture(e, src, i.naturalWidth || 1, i.naturalHeight || 1, true, c.backgroundPosition.split(', ').pop())) : missing.push(src))));
-      }
+      });
+      document.querySelectorAll('body, body *').forEach((e, n) => {
+        const c = getComputedStyle(e), of = (v, i) => { const all = layers(v); return all[i % all.length]; };
+        if (c.backgroundImage.includes('url(')) layers(c.backgroundImage).forEach((layer, k) => {
+          const src = /^url\("(.+)"\)$/.exec(layer)?.[1];
+          if (src && of(c.backgroundSize, k) === 'cover') jobs.push(natural(src).then((i) => (i ? list.push(picture(e, `${n}/${k}`, src, i.naturalWidth || 1, i.naturalHeight || 1, 'cover', of(c.backgroundPosition, k))) : missing.push(src))));
+        });
+      });
       await Promise.all(jobs);
       return { list: list.filter(Boolean), missing };
     },
@@ -156,7 +159,7 @@ else runTool({ name: 'window-check', limitMs: limitS * 1000 }, async (ctx) => {
     return r.result.value;
   };
   const size = (width, height) => send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 768 });
-  const open = async (to) => { const done = new Promise((r) => { loaded = r; }); const r = await send('Page.navigate', { url: to }); if (r.errorText) throw new Error(`${to}: ${r.errorText}`); await Promise.race([done, sleep(20000)]); };
+  const open = async (to) => { const done = new Promise((r) => { loaded = r; }); const r = await send('Page.navigate', { url: to }); if (r.errorText) throw new Error(`${to}: ${r.errorText}`); if (await Promise.race([done, sleep(20000).then(() => 1)])) throw new Error(`${to} did not finish loading in 20 s`); };
   // A plain page of pictures, saved as one image.
   const sheet = async (name, width, html) => {
     await size(width, 800); await open('about:blank');
@@ -176,16 +179,19 @@ else runTool({ name: 'window-check', limitMs: limitS * 1000 }, async (ctx) => {
   for (const [w, h] of sizes) {
     const at = `${w}x${h}`;
     await size(w, h); await open('about:blank'); await open(url);
-    if (await run(`(performance.getEntriesByType('navigation')[0]?.responseStatus ?? 0) >= 400`)) throw new Error(`${url} did not load`);
+    const landed = async () => { if (await run(`(performance.getEntriesByType('navigation')[0]?.responseStatus ?? 0) >= 400`)) throw new Error(`${await run('location.href')} did not load`); };
+    await landed();
     const settle = `(async () => { for (const i of document.images) i.loading = 'eager'; await Promise.race([Promise.all([document.fonts.ready, ...[...document.images].map((i) => i.decode().catch(() => 0))]), new Promise((r) => setTimeout(r, 8000))]); await new Promise((r) => setTimeout(r, 800)); return 1; })()`;
     await run(settle);
     for (const c of opts['--click']) {
-      if (!await run(`(() => { const e = document.querySelector(${JSON.stringify(c)}); if (!e) return false; e.scrollIntoView({ block: 'center', behavior: 'instant' }); e.click(); return true; })()`)) throw new Error(`--click ${c}: nothing matches at ${at}`);
-      await sleep(1000); await run(settle);
+      if (!await run(`(() => { const e = [...document.querySelectorAll(${JSON.stringify(c)})].find((x) => !x.disabled && x.getClientRects().length && getComputedStyle(x).visibility !== 'hidden'); if (!e) return false; e.scrollIntoView({ block: 'center', behavior: 'instant' }); e.click(); return true; })()`)) throw new Error(`--click ${c}: nothing visible and enabled matches at ${at}`);
+      await sleep(1000); await landed(); await run(settle);
     }
+    const end = new URL(await run('location.href'));
+    if (end.origin + end.pathname !== new URL(url).origin + new URL(url).pathname) notes.push(`${at}: this is ${end.origin}${end.pathname}, not the page asked for`);
     await run(`window.__windowCheck = (${inPage})(${w}, ${h}, ${SIDE}); document.head.insertAdjacentHTML('beforeend', '<style>*{pointer-events:auto!important}</style>'); 1`); // elementsFromPoint skips pointer-events: none
     const { list, missing } = await run('__windowCheck.pictures()');
-    for (const p of list) if (p.share < SHARE) add('photo', `${p.src.split('/').pop().slice(0, 80).replace(/-\d+(?=\.\w+$)/, '')} in ${p.where}`, at, `${p.share}%`, p);
+    for (const p of list) if (p.share < SHARE) add('photo', `${p.src.split('/').pop().slice(0, 80).replace(/-\d{3,4}(?=\.\w+$)/, '')} in ${p.where} [${p.n}]`, at, `${Math.floor(p.share)}%`, p);
     for (const m of missing) add('missing', m.slice(0, 120), at, '');
     for (const [text, px] of await run('__windowCheck.sides()')) add('side', text, at, px);
     const wide = await run(`document.documentElement.scrollWidth - ${w}`);
@@ -202,7 +208,7 @@ else runTool({ name: 'window-check', limitMs: limitS * 1000 }, async (ctx) => {
   }
   const worst = [...found.photo].map(([k, g], n) => { const p = g.data, s = Math.min(1, 700 / p.dw, 500 / p.dh), px = (v) => `${v * s}px`;
     const part = `<div style="position:relative;overflow:hidden;width:${px(p.vw)};height:${px(p.vh)}"><img src="${esc(p.src)}" style="position:absolute;left:${px(-p.x)};top:${px(-p.y)};width:${px(p.dw)};height:${px(p.dh)}"></div>`;
-    return `<p>${n + 1}. ${esc(k)}: ${p.share}% shown</p><div style="display:flex;gap:16px">${part}<div style="position:relative"><img src="${esc(p.src)}" style="width:${px(p.dw)};height:${px(p.dh)};opacity:.6"><div style="position:absolute;outline:4px solid red;left:${px(p.x)};top:${px(p.y)};width:${px(p.vw)};height:${px(p.vh)}"></div></div></div>`; });
+    return `<p>${n + 1}. ${esc(k)}: ${Math.floor(p.share)}% shown</p><div style="display:flex;gap:16px">${part}<div style="position:relative"><img src="${esc(p.src)}" style="width:${px(p.dw)};height:${px(p.dh)};opacity:.6"><div style="position:absolute;outline:4px solid red;left:${px(p.x)};top:${px(p.y)};width:${px(p.vw)};height:${px(p.vh)}"></div></div></div>`; });
   if (worst.length) await sheet(`${base}-crops`, 1500, worst.join(''));
   const titles = { photo: `Photographs showing under ${SHARE}% of themselves (see ${base}-crops.png)`, overlap: 'Text over text', side: `Text within ${SIDE}px of a side`, scroll: 'Sideways scroll', missing: 'Pictures that did not load (not checked)' };
   const text = [`${pages[0]} at ${sizes.map((s) => s.join('x')).join(', ')}${opts['--click'].map((c) => `, after clicking ${c}`).join('')}`, ...notes];
