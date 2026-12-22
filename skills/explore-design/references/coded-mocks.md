@@ -96,7 +96,7 @@ Optional, only when Stage 2 chose it (G2b). It compares layout and order before 
 Offered when a round has three or more directions, or whenever a builder or engine worker builds a mock. Design once, build by spec:
 
 1. **The design lead (the session model) designs once:** a shared kit (tokens, base styles, an image catalogue with focal points, the cleaned logo) and one spec per direction with exact values, a section wireframe, the one signature move, mobile behaviour, don'ts and acceptance checks.
-2. **A builder builds a pilot direction** from its spec and self-checks with screenshots at 390 and 1440.
+2. **A builder builds a pilot direction** from its spec and self-checks with the [window check](#window-check).
 3. **The lead reviews the pilot** on one contact sheet and fixes systemic gaps in the shared rules before fan-out. The builder then builds the rest, one folder each, and the lead reviews again.
 4. **Why it works:** a builder holds a direction when it gets exact values, a wireframe and a list of what not to do; prose alone drifts toward generic layouts, and a pilot catches spec gaps once instead of once per direction.
 
@@ -123,10 +123,30 @@ accent), plus closest matches to the brand source only if the user wants fidelit
 A single-typeface direction (e.g. clean-geist) is offered single faces instead of
 pairings. Directions may use different pairings; the user maps them at the gate.
 
+## Window check
+
+Every mock page, before the owner sees it and after a change to layout or a photograph:
+
+`node tools/window-check.mjs <mock>.html --out <work folder>/runs/window-check`
+
+- Windows: 390×844, 1028×700 (the Lavish panel), 1440×900, 1778×1000 and 1920×1080.
+- A state behind a click needs its own run (`--click <selector>`) and `--out` folder.
+- **It lists, it never judges.** Look at every sheet and crop: a cut face, head or subject
+  is a fault; a full-window landscape on a phone usually is not.
+- Fix or accept each item and log it in the README gate log: `Window check <page>:
+  <listed>, <fixed>, <accepted and why>`.
+
+## First visit
+
+Use the mock once as a first-time visitor, on phone and desktop: finish the primary
+action, open every menu, state and link. Fix what feels cheap (a default control, a dead
+hover, an abrupt cut, an empty state), then re-check what changed. One
+pass. A change to direction, copy or structure goes to the owner as an option.
+
 ## Review
 
-1. Render each mock at 390px and 1440px; check horizontal overflow, page height (in
-   phone screens), and that the primary action stays reachable. Run the
+1. Run the [window check](#window-check), then the [first visit](#first-visit). Check
+   page height (in phone screens) and that the primary action stays reachable. Run the
    [page craft](../../implement/references/ui-build/page-craft.md) checks, launch
    checklist included.
 2. Show screenshots in chat (phone + desktop per sample). Full-page shots of a page with
@@ -142,7 +162,6 @@ pairings. Directions may use different pairings; the user maps them at the gate.
 4. Open Lavish per [Lavish review](lavish-review.md) on the winner for element-level
    annotation, with the docked sheet for its options and the final pick. The `input`
    playbook is for non-visual choices; visual ones go through the viewer.
-5. Apply annotations as targeted edits to the named element; re-screenshot only what
-   changed.
+5. Handle the owner's notes per [Apply feedback](lavish-review.md#apply-feedback).
 6. Record the pick in README. The approved mock is the spec for `/implement`
    ([mock to code](../../implement/references/mock-to-code.md)).

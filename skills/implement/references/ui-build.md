@@ -34,7 +34,7 @@ The four pillar sections in this file are the working defaults — apply them au
 
 Never hand over a build you haven't actually resized and abused. Minimum pass, every time:
 
-1. **Resize sweep.** Walk the layout at ~375px, ~768px, and ~1280px+. Look for horizontal scroll, overlapping elements, squashed images, unreadable text, and touch targets that shrank below usable.
+1. **Resize sweep.** Walk the layout at ~375px, ~768px, and ~1280px+. Look for horizontal scroll, overlapping elements, squashed images, unreadable text, and touch targets that shrank below usable. For a page visitors see, also run the [window check](../../explore-design/references/coded-mocks.md#window-check) on its URL: `node ~/.agents/skills/explore-design/references/live-viewer/tools/window-check.mjs <URL> --out <folder outside the repo>`.
 2. **Interaction sweep.** Click/tap everything interactive. Does each control respond visibly? Do async actions show pending states? Can you complete the primary action with keyboard only?
 3. **Abuse sweep.** Long text in every text slot, empty data, a failed request, a double-click on submit.
 4. **Weight sweep.** Anything obviously heavy — uncompressed images, an imported library used for one function, render-blocking work before first paint?
@@ -153,6 +153,8 @@ For a final look-and-feel pass on a UI that already works. Make it look intentio
 - No layout thrash: images keep dimensions or aspect-ratio; placeholders keep the loaded footprint.
 - Don't break behavior: never rename classes/IDs that JS or tests hook into, change DOM that handlers depend on, or alter form semantics. Flag any markup restructure and its risk first.
 - Accessibility floor: visible focus, contrast ≥4.5:1 body / ≥3:1 large text, headings in order.
+
+The owner's notes on a built page follow [Apply feedback](../../explore-design/references/lavish-review.md#apply-feedback).
 
 If an improvement would break the budget, propose the constrained version or skip it and say why.
 

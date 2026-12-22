@@ -35,6 +35,8 @@ Where the design and motion rules in these skills came from. Three lists stay ap
 | Ian, N versions when stuck: https://x.com/ianneo_ai/status/2121964281394876559 | Post; rules rewritten | 2026-11-17 | [Lavish review](lavish-review.md) and G4 "stuck pick" |
 | Kubai087, five anti-slop rules: https://x.com/Kubai087/status/2121615225816494303 | Post; rules rewritten (tokens, radius and spacing were already in the floor) | 2026-11-17 | [usability.md](../../implement/references/ui-build/usability.md) "Choose components by meaning" and "Cut copy that does no work" |
 | BoardUI: https://www.boardui.com/ | Candidate dashboard kit: React Aria, Tailwind 4, TanStack Table; free tier and paid Pro; read its licence when first used; nothing copied | 2026-11-17 | Reference only, for dashboard work |
+| 51bodila, `red-pen` and `as-far-as-it-goes` skills: https://github.com/51bodila/CLAUDE.md-for-Opus-Sonnet-5.6 (commit `499129b`) | MIT; rules rewritten | 2026-12-22 | [Lavish review](lavish-review.md#apply-feedback) Apply feedback; [coded mocks](coded-mocks.md#first-visit) First visit |
+| Anthropic, prompting Claude Opus 5.6, "Ask for more polished visual work": https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5-6 | Guidance; rule rewritten | 2026-12-22 | explore-design Stage 2, the ambition line |
 | Earlier glass-design work by this bundle's maintainer (measurements and galaxy code, not published) | Own work | 2026-11-08 to 11-15 | liquid glass, motion.md, [backgrounds](backgrounds.md) (live-switch review, tuning by measurement), galaxy recipe, [live viewer](live-viewer.md) (pattern, sandbox rules, template) |
 
 ## Installed outside skills

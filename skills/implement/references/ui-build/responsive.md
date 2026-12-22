@@ -119,7 +119,8 @@ The deep version of Pillar 1. Skim what's relevant; skip what isn't.
 Minimum honest pass: **~375px** (modern phone), **~768px** (tablet /
 half-window), **~1280px+** (laptop). Plus: 320px survival check (no horizontal
 scroll), and if the audience skews mobile, test the layout with the on-screen
-keyboard open on any screen with inputs.
+keyboard open on any screen with inputs. Visitor pages also get the
+[window check](../../../explore-design/references/coded-mocks.md#window-check).
 
 What to look for at each size: horizontal scrollbars, overlap, images
 distorting, text below 16px, touch targets collapsing, hidden or truncated
