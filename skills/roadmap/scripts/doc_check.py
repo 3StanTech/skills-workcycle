@@ -17,8 +17,13 @@ Finds the drift that makes a doc lie to the next session:
   size      doc over its byte budget (roadmap 16 KB, handoff 8 KB, explore 20 KB,
             plan 40 KB, page plan 20 KB, findings 16 KB, mocks 16 KB)
   secret    something that looks like a credential (always an error)
-  path      a backticked ~/, /Users/ or doc-relative path that does not exist;
-            a line marked "(created by Step N)" is skipped
+  path      a backticked ~/, /Users/ or doc-relative path (plans/, runs/, handoffs/,
+            audits/, mocks/, each also behind ../) that does not exist; a line
+            marked "(created by Step N)" is skipped
+  ignored   a cited path that exists inside the doc's own git work tree but is
+            ignored by Git, so no other host ever gets it. One warning per doc,
+            silenced by "(local only)" on the line; in a cloud session (CLAUDE_CODE_REMOTE=true)
+            always an error, because the file dies with the session
   starthere Start here lacks the goal, a dated Verified line, Read first, or a
             Next line with a backticked command (explore, plan, pageplan, mocks,
             findings)
@@ -48,8 +53,9 @@ Finds the drift that makes a doc lie to the next session:
             Leftovers line is FIXED with a Fixed by tier (not a role such as
             session or dispatcher) and a Verified by that is
             neither the fixer (same text, a word-prefix of it, or session /
-            dispatcher / fixer / implementer / self), or is accepted open by the
-            owner with a date. Prose is never read. Always an error; files dated
+            dispatcher / fixer / implementer / self), is accepted open by the
+            owner with a date, or reads "Filed as checker <date>" for an id whose
+            verdict line has the class checker. Prose is never read. Always an error; files dated
             before SELFCLOSE_FROM and those in SELFCLOSE_EXEMPT are skipped
   restatement a mocks README with a line naming the restatement followed, in
             the same cell or the next, by an affirmative decision (Matches,
@@ -234,6 +240,31 @@ def git(repo, *args):
     except (OSError, subprocess.TimeoutExpired):
         return None
     return r.stdout.strip() if r.returncode == 0 else None
+
+
+def git_ignored(base, paths):
+    """The given absolute paths that Git ignores in the work tree holding `base`."""
+    top = git(base, "rev-parse", "--show-toplevel")
+    if not top or not paths:
+        return set()
+    top = os.path.realpath(top)
+    # Git refuses paths outside the tree, and names must match its own view of the tree
+    inside = {}
+    for p in paths:
+        real = os.path.join(os.path.realpath(os.path.dirname(p)), os.path.basename(p))
+        if real.startswith(top + os.sep):
+            inside[p] = os.path.relpath(real, top)
+    if not inside:
+        return set()
+    try:
+        r = subprocess.run(
+            ["git", "-C", top, "check-ignore", "-z", "--stdin"],
+            input="\0".join(sorted(set(inside.values()))) + "\0", capture_output=True, text=True, timeout=20,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return set()
+    hits = set(r.stdout.split("\0"))
+    return {p for p, rel in inside.items() if rel in hits}
 
 
 def visible_plan_lines(lines):
@@ -434,6 +465,7 @@ def main():
 
     # paths
     seen = set()
+    cited = []  # (line number, token, existing absolute path, marked local only)
     for n, line in enumerate(lines, 1):
         if re.search(r"(?i)\(created by\b", line):
             continue
@@ -445,11 +477,12 @@ def main():
                 continue
             if tok.startswith(("~/", "/Users/")):
                 cand = os.path.expanduser(tok.rstrip(".,;:)"))
-            elif re.match(r"^(plans|runs|handoffs)/\S+$", tok):
-                cand = os.path.join(base, tok)
-                # a doc inside plans/ (or runs/, handoffs/) anchors to its parent folder
-                if os.path.basename(base) in ("plans", "runs", "handoffs"):
-                    up = os.path.join(os.path.dirname(base), tok)
+            elif re.match(r"^(\.\./\S|(plans|runs|handoffs|audits|mocks)/\S)", tok):
+                tok_path = tok.split("#", 1)[0]
+                cand = os.path.join(base, tok_path)
+                # a doc inside plans/ (or runs/, handoffs/ …) anchors to its parent folder
+                if os.path.basename(base) in ("plans", "runs", "handoffs", "audits", "mocks"):
+                    up = os.path.join(os.path.dirname(base), tok_path)
                     if os.path.exists(re.sub(r":\d+(-\d+)?$", "", up)):
                         cand = up
             else:
@@ -457,7 +490,33 @@ def main():
             seen.add(tok)
             cand = re.sub(r":\d+(-\d+)?$", "", cand)
             if not os.path.exists(cand):
+                # any other ../ path is often relative to a repo the text talks about
+                if tok.startswith("../") and not re.match(
+                    r"^(\.\./)+(plans|runs|handoffs|audits|mocks)/", tok
+                ):
+                    continue
                 warnings.append(f"path: line {n} `{tok}` does not exist")
+            else:
+                cited.append((n, tok, os.path.abspath(cand), "(local only)" in line.lower()))
+
+    # cited files Git ignores never reach another host
+    cloud = os.environ.get("CLAUDE_CODE_REMOTE") == "true"
+    ignored = git_ignored(base, [c[2] for c in cited])
+    lost = [(n, tok) for n, tok, cand, local_only in cited
+            if cand in ignored and (cloud or not local_only)]
+    if lost:
+        shown = ", ".join(f"line {n} `{tok}`" for n, tok in lost[:5])
+        shown += f" and {len(lost) - 5} more" if len(lost) > 5 else ""
+        if cloud:
+            errors.append(
+                f"ignored: Git ignores {shown}; they are lost when this cloud session ends, so put"
+                " what matters in the doc or a tracked folder"
+            )
+        else:
+            warnings.append(
+                f"ignored: Git ignores {shown}, so no other host gets them; put what matters in the"
+                " doc or a tracked folder, or mark the line (local only)"
+            )
 
     # scratchpad and temp paths vanish with the session
     for n, line in enumerate(lines, 1):
@@ -614,6 +673,10 @@ def main():
                     " (one line per re-checked item: '<id> · <verdict>')"
                 )
             failed = []
+            # filed as checker needs the class on every verdict line of that id
+            classes = {}
+            for f in verdicts:
+                classes.setdefault(norm(f[0]), []).append("checker" in [norm(x) for x in f[2:]])
             for f in verdicts:
                 m = VERDICT.match(f[1]) if len(f) > 1 else None
                 if not m:
@@ -628,6 +691,13 @@ def main():
                 line = " · ".join(f)
                 label = line[:60]
                 if re.search(r"(?i)accepted open by owner\s+20\d\d-\d\d-\d\d", line):
+                    continue
+                if re.search(r"(?i)filed as checker\s+20\d\d-\d\d-\d\d", line):
+                    if not all(classes.get(norm(f[0]), [False])):
+                        errors.append(
+                            f"selfclose: leftover '{label}' is filed as checker but its verdict line"
+                            " does not have the class checker"
+                        )
                     continue
                 field = lambda k: next(
                     (norm(x.split(":", 1)[1]) for x in f if re.match(rf"(?i){k}\s*:", x)), ""
