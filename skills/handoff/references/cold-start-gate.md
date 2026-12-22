@@ -2,7 +2,8 @@
 
 The last step of every skill that writes a stage doc (explore and explore-design docs, mocks
 READMEs, plans, `ROADMAP.md`, work-audit findings files). A doc that passes needs no `/handoff`:
-a new session on any host starts the next stage from its paste line alone.
+a new session on any host starts the next stage from its paste line alone. Mid-task pauses and
+urgent stops stay with the `handoff` skill.
 
 1. **Start here** holds:
    - the goal, and where this step sits (initiative and phase, if any);

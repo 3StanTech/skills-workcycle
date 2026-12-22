@@ -158,5 +158,6 @@ Then make the first question **"Which of these is closest to what you're after?"
 
 - **Evidence over impression:** mark guesses as guesses, and measure what can be measured. Be honest about complexity.
 - **Workspace-aware:** ground recommendations in what already exists; do not rebuild existing systems.
+- **Not a plan:** the doc holds the what and the why; detailed implementation steps belong in create-plan.
 - **Respect decisions:** once the user has chosen, move forward. Do not relitigate without a strong reason.
 - **Never invent scope** the user did not confirm, or facts their sources do not support.

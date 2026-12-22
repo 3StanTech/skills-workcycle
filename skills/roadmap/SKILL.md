@@ -117,6 +117,7 @@ After the final phase is Closed and its `/end` fold has run, follow [create and 
 - **Never store secrets.** Point to owner-only files by path. A checker ERROR blocks the write from counting as done.
 - **Never commit the roadmap or its process files to a product repo or publish them anywhere public,** and never put AI attribution in it or in anything it feeds. Pushing them to the private workcycle root through the cold-start gate's step 8 is the one exception.
 - **Resume here never disagrees with the phase table.**
+- **Never copy whole source docs into it.** Distil the goal-defining parts; link the rest.
 - **Never change a Locked decision without the owner.** Supersede it with a new ID; never edit or renumber it in place.
 - **Never invent status.** Shipped means a SHA is live; Closed means its live check passed.
 - **Never run `/end` on your own initiative** between milestones. The owner's `/end` always folds.
