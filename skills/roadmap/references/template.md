@@ -12,6 +12,8 @@ Read this first in every session for this initiative. Update it last. It lives o
 
 In-flight handoff: none
 
+<Phases running together: one such line each, ending "(Phase N)".>
+
 ## North star (do not drift)
 
 - **Vision:** <one or two sentences>

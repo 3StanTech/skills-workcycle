@@ -32,7 +32,7 @@ Elsewhere in these skills `<handoffs-root>` means the workcycle folder when a ro
 
 ## 1. Find the owning doc
 
-1. **A roadmap governs the work** (`master.md` lists it under `## Active roadmaps`, or the user named it): run the `roadmap` skill's Update **steps 1–7 only** (state, Resume here, log, budget, checker); this skill owns the pause, so skip Update step 8 and continue §2 here. If the work is mid-plan, also rewrite the current phase plan's Start here. Write a handoff only for in-flight detail neither doc should hold, in the roadmap's work folder (`handoffs/`), and link it from the roadmap's `In-flight handoff:` line.
+1. **A roadmap governs the work** (`master.md` lists it under `## Active roadmaps`, or the user named it): run the `roadmap` skill's Update **steps 1–7 only** (state, Resume here, log, budget, checker); this skill owns the pause, so skip Update step 8 and continue §2 here. If the work is mid-plan, also rewrite the current phase plan's Start here. Write a handoff only for in-flight detail neither doc should hold, in the roadmap's work folder (`handoffs/`), and link it from the roadmap's `In-flight handoff:` line (your phase's when several run together; an `Interrupted` block then names the phase).
 2. **A plan, explore doc or mocks README owns it:** rewrite **that doc's Start here** (status, verified state, numbered next actions, paste prompt). No second file.
 3. **Nothing owns it:** write a handoff file from the template at `<work folder>/handoffs/<YYYY-MM-DD>-<slug>.md` (without a workcycle root: `<handoffs-root>/<YYYY-MM-DD>-<slug>.md`). If one for the same thread exists from today, rewrite it. If an earlier one exists, set `Previous handoff:` and add `> **Superseded:** resume from <new path>.` as the old file's first line.
 
