@@ -190,7 +190,7 @@ Product leftovers also go to `## Open items`, and the file stays Open until they
 
 **Clean re-verify** means no product finding scoring 5+ is open and the last look, when required, is clean. Filed checker findings block nothing. A failed gate still classed `unknown` blocks.
 
-**Release (explicit go only):** with "commit and push" (or equivalent) in the request, after a clean re-verify and once every owner question that can add to the fix set (Phase 4's and Phase 7's; none under "no questions") is settled and the fixes it added are re-checked clean, the dispatcher stages exactly the reported fix set, commits with no attribution, pushes, and runs `~/.agents/scripts/wait-ci-deploy.sh` in the foreground, reporting its result. `report` mode never releases.
+**Release (explicit go only):** with "commit and push" (or equivalent) in the request, after a clean re-verify and once every owner question that can add to the fix set (Phase 4's pause cases always; its security question and Phase 7's unless the request said "no questions") is settled and the fixes it added are re-checked clean, the dispatcher stages exactly the reported fix set, commits with no attribution, pushes, and runs `~/.agents/scripts/wait-ci-deploy.sh` in the foreground, reporting its result. `report` mode never releases.
 
 ### Phase 7: Report
 
@@ -204,7 +204,7 @@ Short summary: scope, depth and verdict; what was audited, fixed, and waiting on
 
 1. **Plan fidelity** (Full): was everything in the plan built? What is missing or drifted? When the work builds from approved design decisions, compare the client-facing journey with them: a visible change they do not cover (a new control, label or interaction) is raised to the owner as a decision before release, never auto-fixed or silently kept ([mock to code → Approved decisions](../implement/references/mock-to-code.md#approved-decisions)).
 2. **Correctness & bugs:** broken logic, half-finished edits, wrong values, false claims. When the scope touches UI motion, also apply `animation-performance` and `review-animations` per the [motion skill map](../implement/references/ui-build/motion.md#skill-map); if they are not installed, apply the house rules there and say so.
-3. **Ripple & contradictions:** did connected files (docs, `CLAUDE.md`/`AGENTS.md`/`master.md`, indexes, sibling configs) move with it? A stale reference elsewhere is a defect.
+3. **Ripple & contradictions:** did connected files (docs, `CLAUDE.md`/`AGENTS.md`/`master.md`, indexes, sibling configs) move with it? A stale reference elsewhere is a defect. So is a new file nothing refers to, or one that breaks the project's naming conventions.
 4. **Sequence simulation** (Full): walk every realistic usage path end to end. For UI or stateful work, first list the implicit states and transitions ([usability → hidden states](../implement/references/ui-build/usability.md#feedback--system-status)) and walk each.
 5. **Cleanup & clutter:** temp files, dead code, commented-out blocks, orphaned references, debug output.
 6. **System fit & sustainability** (Full): maintainable, or a fragile one-off hack?

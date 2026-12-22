@@ -148,6 +148,8 @@ Decision checks: 1
 
 ## Step-by-Step Tasks
 
+<Implementation runs these in the order given; only independent work may overlap.>
+
 ### Step 1: <task title>
 
 <What to do, in detail: for a new file its full content specification, for a change the specific edits>
