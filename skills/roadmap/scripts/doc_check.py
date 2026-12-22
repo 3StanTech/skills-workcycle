@@ -59,10 +59,11 @@ Finds the drift that makes a doc lie to the next session:
             verdict lines all have the class checker (the field after the verdict). Prose is never read. Always an error; files dated
             before SELFCLOSE_FROM and those in SELFCLOSE_EXEMPT are skipped
   unproven  a Closed findings file whose '## Unproven' section has a line that
-            does not end with its outcome after a '·': 'holds', 'holds (<note>)'
-            or 'accepted by owner <date>'. Every line counts, bullet or not; an
-            indented line continues the one above. A missing section, or "none",
-            passes. An error; a warning in files dated before UNPROVEN_FROM
+            does not end with its outcome after a '·', exactly 'holds' or
+            'accepted by owner <date>' (evidence goes in an earlier field).
+            Every line counts, bullet or not; an indented line continues the one
+            above. A missing section, or "none", passes. Always an error,
+            whatever the file's date
   restatement a mocks README with a line naming the restatement followed, in
             the same cell or the next, by an affirmative decision (Matches,
             Confirmed, Approved, Agreed, Yes; the label "Stage 1 restatement
@@ -149,8 +150,6 @@ SHA = re.compile(r"^[0-9a-f]{7,12}$")
 # selfclose: findings files dated before the rule, plus two archived same-day files
 # that predate it and were later verified by their auditor, are history.
 SELFCLOSE_FROM = "2026-11-15"
-# unproven: the outcome field was introduced on this date; older files only warn
-UNPROVEN_FROM = "2026-12-23"
 SELFCLOSE_EXEMPT = {
     "2026-11-14-design-motion-phase-1.md",
     "2026-11-15-design-motion-phase-2.md",
@@ -748,7 +747,6 @@ def main():
                     )
 
         # every requirement nobody had shown working needs its outcome from the last look
-        old = fdate and fdate.group(1) < UNPROVEN_FROM
         for body in (p for h, p in parts if re.match(r"unproven\b", h)):
             items = []
             for l in body:
@@ -764,11 +762,11 @@ def main():
                 if re.fullmatch(r"(none|n/a)\.?", outcome) and "·" not in item:
                     continue
                 if "·" not in item or not re.fullmatch(
-                    r"holds(\s*\(.*\))?\.?|accepted by owner 20\d\d-\d\d-\d\d\b.*", outcome
+                    r"holds|accepted by owner 20\d\d-\d\d-\d\d", outcome
                 ):
-                    (warnings if old else errors).append(
-                        f"unproven: '{item[:60]}' has no outcome (end the line with"
-                        " '· holds' or '· accepted by owner <date>')"
+                    errors.append(
+                        f"unproven: '{item[:60]}' has no outcome (end the line with exactly"
+                        " '· holds' or '· accepted by owner <date>'; evidence goes before it)"
                     )
 
     # a confirmed restatement must survive the session that confirmed it

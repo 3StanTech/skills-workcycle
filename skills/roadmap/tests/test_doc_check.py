@@ -564,25 +564,26 @@ S1: passed <!-- rerun -->""")
         self.assertEqual(msg("2 · PARTIAL · checker")[0], 1)
 
     def test_closed_findings_need_an_outcome_for_each_unproven_line(self):
-        def errors(section, name="2026-12-23-widget.md", status="Closed", level="errors", args=()):
+        def errors(section, name="2026-12-23-widget.md", status="Closed", args=()):
             doc = FINDINGS.format(start=start()).replace("Status: Open", f"Status: {status}") + section
             _, out = self.run_check(self.write(doc, name=name, sub="audits"), "--kind", "findings", *args)
-            return [e for e in out[level] if e.startswith("unproven:")]
+            return [e for e in out["errors"] if e.startswith("unproven:")]
 
         head = "\n## Unproven\n\n"
         for ok in ("", head + "none\n", head + "- None.\n",
-                   head + "- A3 still modes · no browser proof · holds (seen in Chrome)\n",
+                   head + "- A3 still modes · no browser proof · seen in Chrome · holds\n",
                    head + "1. A3 · no proof\n   in a browser · **holds**\n",
                    head + "- A3 · no proof · accepted by owner 2026-12-23\n"):
             self.assertEqual(errors(ok), [], ok)
         for bad in ("- A3 still modes · no browser proof\n", "- A3 still modes\n",
                     "* A3 · no proof · broken\n", "A3 · no proof\n", "- A2 · x · holds\nA3 · no proof\n",
-                    "- A3 · holds in Chrome only, Safari untested\n", "  - A3 · no proof · not accepted by owner 2026-12-23\n"):
+                    "- A3 · holds in Chrome only, Safari untested\n",
+                    "- A3 · no proof · holds (Chrome only, Safari untested)\n",
+                    "- A3 · no proof · accepted by owner 2026-12-23, Safari only\n", "  - A3 · no proof · not accepted by owner 2026-12-23\n"):
             self.assertEqual(len(errors(head + bad)), 1, bad)
         self.assertEqual(errors(head + "- A3 · no proof\n", status="Open"), [])
-        older = {"section": head + "- A3 · no proof\n", "name": "2026-12-22-widget.md"}
-        self.assertEqual(errors(**older), [])
-        self.assertEqual(len(errors(**older, level="warnings")), 1)
+        # an older Closed file gets no exception
+        self.assertEqual(len(errors(head + "- A3 · no proof\n", name="2026-10-22-widget.md")), 1)
         # the repository checks run after this one on the same document
         subprocess.run(["git", "init", "-q", self.dir], check=True)
         subprocess.run(["git", "-C", self.dir, "-c", "user.name=t", "-c", "user.email=t@example.com",
