@@ -544,7 +544,8 @@ S1: passed <!-- rerun -->""")
                              ("Accepted open by owner 2026-11-20 (rare case only)", 0),
                              ("Not accepted open by owner 2026-11-20", 1),
                              ("Not accepted open by owner 2026-11-20 · Open", 1),
-                             ("Accepted open by owner 2026-11-20 · Open", 1)):
+                             ("Accepted open by owner 2026-11-20 · Open", 1),
+                             ("Accepted open by owner 2026-11-20 · FIXED", 1)):
             with self.subTest(result=result):
                 left = self.leftover(fixed="none", verified="none", result=result)
                 self.assertEqual(self.check_selfclose(self.recheck(leftovers=left))[0], code)
