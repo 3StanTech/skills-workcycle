@@ -1,9 +1,7 @@
 // window-check.mjs (explore-design live-viewer template; Node 22+, built-ins only, Chrome over CDP).
 // Opens one page at the review window sizes and lists what is worth a look before the owner sees it:
 // photographs showing under half of themselves, text over text, text within 12px of a side, sideways
-// scroll, and pictures that did not load.
-//   node tools/window-check.mjs <page.html | http URL> --out <dir> [--root <dir>]
-//        [--sizes 390x844,1440x900] [--click <selector>]... [--time-limit 120]
+// scroll, and pictures that did not load. Options: the usage line below.
 //
 // Writes to <dir>: <page>-<width>x<height>.png (window-high screenshots), <page>-crops.png (each listed
 // photograph: the part shown, and where it sits in the whole) and <page>.txt (the list).
@@ -68,7 +66,7 @@ const inPage = (W, H, SIDE) => {
   };
   // The part of a picture on show: its drawn size and place in the box, cut by the box and by clipping
   // parents. A parent that scrolls does not cut it: the visitor can reach the rest.
-  const picture = (e, n, src, nw, nh, fit, position) => {
+  const picture = (e, key, src, nw, nh, fit, position) => {
     const b = e.getBoundingClientRect();
     if (b.width < 120 || b.height < 80 || hidden(e)) return null;
     const fw = b.width / nw, fh = b.height / nh;
@@ -86,7 +84,7 @@ const inPage = (W, H, SIDE) => {
     });
     const vw = r - l, vh = m - t;
     if (vw < 40 || vh < 40) return null;
-    return { n, src, where: label(e), share: vw * vh / (dw * dh) * 100, dw, dh, x: l - L, y: t - T, vw, vh };
+    return { key, src, share: Math.round(vw * vh / (dw * dh) * 10000) / 100, dw, dh, x: l - L, y: t - T, vw, vh };
   };
   return {
     async pictures() {
@@ -95,15 +93,17 @@ const inPage = (W, H, SIDE) => {
       // One computed list per layer: commas inside brackets or quotes do not separate layers.
       const layers = (v) => v.match(/(?:[^,(]|\((?:[^()"]|"[^"]*"|\([^()]*\))*\))+/g).map((x) => x.trim());
       [...document.images].forEach((i, n) => {
-        const c = getComputedStyle(i), src = i.currentSrc || i.src;
-        if (i.naturalWidth) list.push(picture(i, n, src, i.naturalWidth, i.naturalHeight, c.objectFit, c.objectPosition));
+        const c = getComputedStyle(i), src = i.currentSrc || i.src, set = (i.closest('picture') ?? i).outerHTML;
+        // "-1200" is a size, not a name, only when the page's own srcset says so ("photo-1200.webp 1200w").
+        const name = src.split('/').pop().slice(-80).replace(/-(\d+)(\.\w+)$/, (all, width, ext) => (set.includes(`${all} ${width}w`) ? ext : all));
+        if (i.naturalWidth) list.push(picture(i, `${name} in ${label(i)} [${n}]`, src, i.naturalWidth, i.naturalHeight, c.objectFit, c.objectPosition));
         else if (src && !hidden(i)) missing.push(src);
       });
       document.querySelectorAll('body, body *').forEach((e, n) => {
         const c = getComputedStyle(e), of = (v, i) => { const all = layers(v); return all[i % all.length]; };
         if (c.backgroundImage.includes('url(')) layers(c.backgroundImage).forEach((layer, k) => {
           const src = /^url\("(.+)"\)$/.exec(layer)?.[1];
-          if (src && of(c.backgroundSize, k) === 'cover') jobs.push(natural(src).then((i) => (i ? list.push(picture(e, `${n}/${k}`, src, i.naturalWidth || 1, i.naturalHeight || 1, 'cover', of(c.backgroundPosition, k))) : missing.push(src))));
+          if (src && of(c.backgroundSize, k) === 'cover') jobs.push(natural(src).then((i) => (i ? list.push(picture(e, `${src.split('/').pop().slice(-80)} in ${label(e)} [${n}/${k}]`, src, i.naturalWidth || 1, i.naturalHeight || 1, 'cover', of(c.backgroundPosition, k))) : missing.push(src))));
         });
       });
       await Promise.all(jobs);
@@ -149,8 +149,8 @@ else runTool({ name: 'window-check', limitMs: limitS * 1000 }, async (ctx) => {
   ctx.onShutdown(() => ws.close());
   await new Promise((r, j) => { ws.addEventListener('open', r, { once: true }); ws.addEventListener('error', () => j(new Error('debugger connection failed')), { once: true }); });
   let id = 0, loaded = () => {};
-  const pending = new Map();
-  ws.addEventListener('message', (ev) => { const m = JSON.parse(ev.data); if (m.method === 'Page.loadEventFired') loaded(); pending.get(m.id)?.(m); pending.delete(m.id); });
+  const pending = new Map(), busy = new Set(); // busy: frames still loading
+  ws.addEventListener('message', (ev) => { const m = JSON.parse(ev.data); if (m.method === 'Page.loadEventFired') loaded(); if (m.method === 'Page.frameStartedLoading') busy.add(m.params.frameId); if (m.method === 'Page.frameStoppedLoading') busy.delete(m.params.frameId); pending.get(m.id)?.(m); pending.delete(m.id); });
   ws.addEventListener('close', () => { for (const done of pending.values()) done({ error: { message: 'the debugger connection closed' } }); });
   const send = (method, params = {}) => new Promise((res, rej) => { pending.set(++id, (m) => (m.error ? rej(new Error(`${method}: ${m.error.message}`)) : res(m.result))); ws.send(JSON.stringify({ id, method, params })); });
   const run = async (expression) => {
@@ -159,13 +159,13 @@ else runTool({ name: 'window-check', limitMs: limitS * 1000 }, async (ctx) => {
     return r.result.value;
   };
   const size = (width, height) => send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 768 });
-  const open = async (to) => { const done = new Promise((r) => { loaded = r; }); const r = await send('Page.navigate', { url: to }); if (r.errorText) throw new Error(`${to}: ${r.errorText}`); if (await Promise.race([done, sleep(20000).then(() => 1)])) throw new Error(`${to} did not finish loading in 20 s`); };
+  const within = (work, what) => Promise.race([work, sleep(20000).then(() => { throw new Error(`${what} did not finish loading in 20 s`); })]);
+  const open = (to) => { const done = new Promise((r) => { loaded = r; }); return within(send('Page.navigate', { url: to }).then((r) => { if (r.errorText) throw new Error(`${to}: ${r.errorText}`); return done; }), to); };
   // A plain page of pictures, saved as one image.
   const sheet = async (name, width, html) => {
     await size(width, 800); await open('about:blank');
     await run(`document.body.style.cssText = 'margin:12px;background:#ddd;font:14px sans-serif'; document.body.innerHTML = ${JSON.stringify(html)}; Promise.all([...document.images].map((i) => i.decode().catch(() => 0))).then(() => 1)`);
-    const broken = await run('[...document.images].filter((i) => !i.naturalWidth).length');
-    if (broken) notes.push(`${name}.png: ${broken} pictures did not load into the sheet`);
+    const broken = await run('[...document.images].filter((i) => !i.naturalWidth).length'); if (broken) notes.push(`${name}.png: ${broken} pictures did not load into the sheet`);
     const height = await run('Math.ceil(document.documentElement.getBoundingClientRect().height)');
     const shot = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true, clip: { x: 0, y: 0, width, height, scale: 1 } });
     fs.writeFileSync(path.join(out, `${name}.png`), Buffer.from(shot.data, 'base64'));
@@ -184,14 +184,14 @@ else runTool({ name: 'window-check', limitMs: limitS * 1000 }, async (ctx) => {
     const settle = `(async () => { for (const i of document.images) i.loading = 'eager'; await Promise.race([Promise.all([document.fonts.ready, ...[...document.images].map((i) => i.decode().catch(() => 0))]), new Promise((r) => setTimeout(r, 8000))]); await new Promise((r) => setTimeout(r, 800)); return 1; })()`;
     await run(settle);
     for (const c of opts['--click']) {
-      if (!await run(`(() => { const e = [...document.querySelectorAll(${JSON.stringify(c)})].find((x) => !x.disabled && x.getClientRects().length && getComputedStyle(x).visibility !== 'hidden'); if (!e) return false; e.scrollIntoView({ block: 'center', behavior: 'instant' }); e.click(); return true; })()`)) throw new Error(`--click ${c}: nothing visible and enabled matches at ${at}`);
-      await sleep(1000); await landed(); await run(settle);
+      if (!await run(`(() => { const e = [...document.querySelectorAll(${JSON.stringify(c)})].find((x) => !x.matches(':disabled') && x.offsetWidth !== 0 && x.offsetHeight !== 0 && x.checkVisibility({ opacityProperty: true, visibilityProperty: true })); if (!e) return false; e.scrollIntoView({ block: 'center', behavior: 'instant' }); e.click(); return true; })()`)) throw new Error(`--click ${c}: nothing visible and enabled matches at ${at}`);
+      await sleep(1000); await within((async () => { while (busy.size) await sleep(100); })(), `the page after --click ${c}`); await landed(); await run(settle);
     }
-    const end = new URL(await run('location.href'));
-    if (end.origin + end.pathname !== new URL(url).origin + new URL(url).pathname) notes.push(`${at}: this is ${end.origin}${end.pathname}, not the page asked for`);
+    const end = await run('location.href');
+    if (end !== new URL(url).href) notes.push(`${at}: the address is now ${end}`);
     await run(`window.__windowCheck = (${inPage})(${w}, ${h}, ${SIDE}); document.head.insertAdjacentHTML('beforeend', '<style>*{pointer-events:auto!important}</style>'); 1`); // elementsFromPoint skips pointer-events: none
     const { list, missing } = await run('__windowCheck.pictures()');
-    for (const p of list) if (p.share < SHARE) add('photo', `${p.src.split('/').pop().slice(0, 80).replace(/-\d{3,4}(?=\.\w+$)/, '')} in ${p.where} [${p.n}]`, at, `${Math.floor(p.share)}%`, p);
+    for (const p of list) if (p.share < SHARE) add('photo', p.key, at, `${Math.floor(p.share)}%`, p);
     for (const m of missing) add('missing', m.slice(0, 120), at, '');
     for (const [text, px] of await run('__windowCheck.sides()')) add('side', text, at, px);
     const wide = await run(`document.documentElement.scrollWidth - ${w}`);
