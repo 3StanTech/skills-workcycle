@@ -1,6 +1,11 @@
 ---
 name: create-plan
-description: Write a detailed implementation plan before coding; saves plans/YYYY-MM-DD-<slug>.md. Trigger: /create-plan, $create-plan, "plan this", "write an implementation plan". For durable, cross-session, cross-harness plan files (alongside Claude Code plan mode; is the plan mode in Codex/grok-build). Use after explore or when the change is clear enough to plan; feeds implement.
+description: >-
+  Write a detailed implementation plan before coding; saves
+  plans/YYYY-MM-DD-<slug>.md. Trigger: /create-plan, $create-plan, "plan this",
+  "write an implementation plan". For durable, cross-session, cross-harness plan
+  files (alongside Claude Code plan mode; is the plan mode in Codex/grok-build).
+  Use after explore or when the change is clear enough to plan; feeds implement.
 ---
 
 # Create Plan
@@ -166,6 +171,7 @@ Decision checks: 1
 **Reviewer:** <model ID and effort>
 **Audit depth:** <Light | Full | ask after triage>
 
+<Give these two fields once. An explicit exemption reads “Exempt <reason> by <source>”, with the actual reason and authority.>
 <No other implementer named and nothing delegated: "Implementer: current session. Stance: <stated or Vibin>.">
 <Otherwise the stance line, roster table, Readiness and context packets from create-plan's references/orchestration.md.>
 
@@ -216,6 +222,6 @@ Approval: approved YYYY-MM-DD in chat <reference>
 3. **Run the cold-start gate** (`~/.agents/skills/handoff/references/cold-start-gate.md`) on the plan as the last write, so a new session starts `/implement` from the paste line alone.
 4. Report: a short summary, any open question that needs user input before implementation, the full plan path, and the next step explicitly (`/implement plans/YYYY-MM-DD-<slug>.md`).
 
-If open questions block implementation, leave the status `Draft` and stop after reporting them. When the user confirmed all decisions, use `Ready`.
+If open questions block implementation, leave the status `Draft` and stop after reporting them. A plan that can run may stay `Draft` until implement starts, or use `Ready` when the user confirmed all decisions.
 
 **Artifact chain:** explore or explore-design writes `plans/explore-YYYY-MM-DD-<slug>.md` → create-plan writes `plans/YYYY-MM-DD-<slug>.md` → implement reads the plan path.
