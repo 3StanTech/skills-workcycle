@@ -38,11 +38,15 @@ requests that never went through explore are unaffected.
    requirements it does not state.
 3. **Confirm authorization:** the user's current request must authorize
    implementation. A `Draft`, `Ready`, or `Explored` label is not permission.
-4. **Resolve the stance, then who builds,** before any source change. First match wins:
-   - **The request or plan limits delegation** (sole/session-only implementation, no
-     agents/subagents): Chillin, whatever stance or roster is named beside it.
-   - **It names a stance:** use it.
-   - **Neither:** Vibin, and announce “No stance was specified, so I’ll use Vibin.”
+4. **Resolve the stance, then who builds,** before any source change. The current request
+   decides; the plan counts only where the request says nothing about stance or delegation.
+   Within each, first match wins:
+   - **A limit on delegation** (sole/session-only implementation, no agents/subagents): Chillin,
+     whatever stance or roster is named beside it, a plan's roster included.
+   - **A named stance:** use it.
+
+   Neither in the request nor in the plan: Vibin, and announce “No stance was specified, so I’ll
+   use Vibin.”
 
    A stance does not select or launch a model. Record any named implementer; with none named and
    delegation not otherwise authorized, this session may build, whatever the stance.
