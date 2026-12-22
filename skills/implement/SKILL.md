@@ -52,7 +52,8 @@ requests that never went through explore are unaffected.
      packets, ownership, the failure ladder and the outcome log. A plain Chillin run does not
      need it. GPT/Grok or other headless agents launch through
      `~/.agents/skills/headless/SKILL.md`.
-   - Without the Orchestration bundle (no `~/.agents/skills/stance`), every run is Chillin.
+   - Without the Orchestration bundle (no `~/.agents/skills/stance`) this session does everything:
+     no helper, no tier resolution, and every rule about rosters or delegated tasks is skipped.
 5. **Honor the plan's Orchestration section.** A roster there is the approved dispatch: run its
    waves in order with the exact model ID, effort, speed, route, lane and file ownership per
    task, and the stated stance and reviewer. Do not re-plan, re-split tasks, or change tiers. A
@@ -60,6 +61,8 @@ requests that never went through explore are unaffected.
    substitution. The `/implement` request is the launch authorization for the listed tiers; an
    implementer named in the current request overrides the plan's roster (split and route it per
    `stance` before wave 1). A delegated task with neither tier is asked, for that task only.
+   Launch wave 1 with no pause after planning the dispatch; an agent with no session transcript
+   after two minutes has stalled.
 
 ### References (read only the ones the plan needs)
 
@@ -81,6 +84,10 @@ requests that never went through explore are unaffected.
 - When a step cannot be executed as written, adapt if the intent is clear and document the
   deviation; when uncertain, ask. Skipping a dependency is documented and, when material,
   confirmed with the user.
+- Keep the smallest adequate task record outside repositories (scope, who builds, session IDs,
+  acceptance, and the state: `planned`, `executing`, `verifying`, `repairing`, `final review`,
+  `complete`, `partial` or `blocked`). After compaction, recover it before writing. Updates name
+  the task, who runs it, the model, the route and the actual launch state.
 - The named implementer owns implementation and ordinary repairs. A planner may inspect,
   coordinate, run non-mutating checks, and capture browser evidence but may not take
   over because a launch failed or verification found a defect.
@@ -136,7 +143,8 @@ close, write one outcome line per delegated task (stance §7) and report it.
 ## 4. Update plan status
 
 1. Use `**Status:** Implemented` only when every required deliverable and check is
-   complete. Otherwise use `**Status:** Partial` or `**Status:** Blocked`, and rewrite
+   complete, the final review included (unless the owner skipped it), with the checks its fixes
+   touched rerun. Otherwise use `**Status:** Partial` or `**Status:** Blocked`, and rewrite
    the plan's Start here to the current state (verified-at, next action) so a fresh
    session resumes from the plan alone.
 2. Update scenario checkboxes and record one current result per ID in Implementation Notes
@@ -145,8 +153,8 @@ close, write one outcome line per delegated task (stance §7) and report it.
    claiming completion. Reconcile warnings, initial state, results and outstanding edits per `end`
    §4. Keep partial work explicit.
 3. Append `## Implementation Notes` at the end of the plan: `**Implemented:** <YYYY-MM-DD>`, then
-   `### Summary`, `### Deviations from the plan`, `### Issues encountered` (each "None" when
-   empty) and `### Validation and unverified criteria` (evidence for completed checks, and an
+   `### Summary`, `### Deviations from the plan`, `### Issues encountered` with how each was
+   resolved (each "None" when empty) and `### Validation and unverified criteria` (evidence for completed checks, and an
    explicit list of unavailable ones).
 
 An owner-approved scenario, or an engine it names, is never listed as unverified: it runs or
@@ -172,6 +180,6 @@ now, run `/handoff now` (urgent mode).
 ## 5. Report
 
 Say what was done, which files were created, changed or deleted, the result of each check and
-scenario, deviations from the plan, the plan's new status, and for anything built the triage
+scenario, deviations from the plan, the plan's new status, follow-ups still open, and for anything built the triage
 verdict, the audit result and the findings file path. Then recommend the workspace's commit flow.
 **Never commit** or run git write operations unless the user explicitly asks.
