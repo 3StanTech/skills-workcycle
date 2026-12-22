@@ -75,7 +75,8 @@ const inPage = (W, H, SIDE) => {
     const b = e.getBoundingClientRect();
     if (b.width < 120 || b.height < 80 || hidden(e)) return null;
     const s = Math.max(b.width / nw, b.height / nh), dw = cover ? nw * s : b.width, dh = cover ? nh * s : b.height;
-    const at = position.split(' ').map((v, i) => (v.endsWith('%') ? parseFloat(v) / 100 * (i ? b.height - dh : b.width - dw) : parseFloat(v) || 0));
+    // A position is "50% 20px" or "calc(50% + 20px) 0%": percentages are of the room left over.
+    const at = position.match(/calc\([^)]*\)|\S+/g).map((v, i) => [...v.matchAll(/([+-] )?(-?[\d.]+)(%|px)/g)].reduce((sum, [, sign, n, unit]) => sum + (sign === '- ' ? -n : +n) * (unit === '%' ? (i ? b.height - dh : b.width - dw) / 100 : 1), 0));
     let l = b.left, r = b.right, t = b.top, m = b.bottom;
     up(e.parentElement, (n, c) => {
       if (n === document.body || n === document.documentElement) return true;
@@ -99,8 +100,8 @@ const inPage = (W, H, SIDE) => {
         else if (src && !hidden(i)) missing.push(src);
       }
       for (const e of document.querySelectorAll('body, body *')) {
-        const c = getComputedStyle(e), src = /^url\("([^"]+)"\)$/.exec(c.backgroundImage)?.[1];
-        if (src && c.backgroundSize === 'cover') jobs.push(natural(src).then((i) => (i ? list.push(picture(e, src, i.naturalWidth || 1, i.naturalHeight || 1, true, c.backgroundPosition)) : missing.push(src))));
+        const c = getComputedStyle(e), src = /url\("([^"]+)"\)/.exec(c.backgroundImage)?.[1]; // often under a gradient layer
+        if (src && c.backgroundSize.includes('cover')) jobs.push(natural(src).then((i) => (i ? list.push(picture(e, src, i.naturalWidth || 1, i.naturalHeight || 1, true, c.backgroundPosition.split(', ').pop())) : missing.push(src))));
       }
       await Promise.all(jobs);
       return { list: list.filter(Boolean), missing };
