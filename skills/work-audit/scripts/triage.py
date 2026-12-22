@@ -18,8 +18,9 @@ Binary files count as files with 0 lines. In --files mode each file path is also
 client roots.
 
 Any one Full trigger gives FULL, otherwise LIGHT: size (>= 25 files or >= 800 changed lines),
-scope (more than one --repo, or --scope-kind roadmap), client (a repo under a client root),
-and risky paths by category (data, auth, payments, secrets, deploy).
+scope (more than one --repo, or --scope-kind roadmap), client (work under a client root with
+>= 10 files or >= 200 changed lines, or with lines n/a), and risky paths by category (data, auth,
+payments, secrets, deploy).
 
 Output: VERDICT / REASONS / STATS lines (or --json). Exit 0 on a verdict; 2 on bad usage or git error.
 """
@@ -35,6 +36,9 @@ import sys
 
 MAX_FILES = 25
 MAX_LINES = 800
+# Client work suggests Full sooner; unknown line counts are treated as large.
+CLIENT_FILES = 10
+CLIENT_LINES = 200
 
 RISKY = {
     "data": [r"(^|/)migrations?/", r"(^|/)schema\.", r"\.sql$", r"(^|/)prisma/", r"drizzle",
@@ -148,8 +152,10 @@ def triage(args) -> dict:
         reasons.append({"rule": "scope", "detail": why})
     roots = args.client_root or []
     hits = [r for r in [*args.repo, *(args.files or [])] if any(under(r, c) for c in roots)]
-    if hits:
-        reasons.append({"rule": "client", "detail": ", ".join(hits)})
+    if hits and (files >= CLIENT_FILES or lines is None or lines >= CLIENT_LINES):
+        shown = "n/a" if lines is None else lines
+        reasons.append({"rule": "client", "detail": f"{', '.join(hits)}: {files} files, {shown} changed lines "
+                        f"(Full at >= {CLIENT_FILES} files or >= {CLIENT_LINES} lines)"})
     for cat, regexes in RISKY_RE.items():
         paths = [p for p, _ in changes if any(rx.search(p) for rx in regexes)]
         if paths:

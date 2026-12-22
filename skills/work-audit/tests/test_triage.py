@@ -110,12 +110,27 @@ class TriageTest(unittest.TestCase):
         self.assertIn("VERDICT: FULL", out)
         self.assertIn("scope: roadmap scope", out)
 
-    def test_client_root_full(self):
-        repo, rng = self.change({"docs/a.md": 1})
-        code, out, _ = run("--repo", repo, "--range", rng, "--client-root", self.tmp.name)
-        self.assertEqual(code, 0)
+    def test_client_root_boundary(self):
+        cases = [
+            ({f"docs/f{i}.md": 1 for i in range(9)}, "LIGHT"),
+            ({f"docs/f{i}.md": 1 for i in range(10)}, "FULL"),
+            ({"docs/a.md": 199}, "LIGHT"),
+            ({"docs/a.md": 200}, "FULL"),
+        ]
+        for files, verdict in cases:
+            with self.subTest(files=len(files), verdict=verdict):
+                repo, rng = self.change(files)
+                code, out, _ = run("--repo", repo, "--range", rng, "--client-root", self.tmp.name)
+                self.assertEqual(code, 0)
+                self.assertIn(f"VERDICT: {verdict}", out)
+                self.assertEqual("client: " in out, verdict == "FULL")
+
+    def test_small_client_change_on_a_risky_path_stays_full(self):
+        repo, rng = self.change({"vercel.json": 1})
+        _, out, _ = run("--repo", repo, "--range", rng, "--client-root", self.tmp.name)
         self.assertIn("VERDICT: FULL", out)
-        self.assertIn("client: ", out)
+        self.assertIn("deploy: vercel.json", out)
+        self.assertNotIn("client: ", out)
 
     def test_worktree_counts_untracked(self):
         repo = self.make_repo()
@@ -169,7 +184,7 @@ class TriageTest(unittest.TestCase):
         with open(a, "w") as f:
             f.write("x\n")
         _, out, _ = run("--files", a, "--client-root", self.tmp.name)
-        self.assertIn("VERDICT: FULL", out)
+        self.assertIn("VERDICT: FULL", out)      # no --base-dir: size unknown, so cautious
         self.assertIn("client: ", out)
 
     def test_worktree_from_subdirectory(self):
