@@ -80,7 +80,7 @@ The roadmap is the whole reading budget. That is how this skill saves tokens.
 
 ## 5. Update (end of a work chunk)
 
-**Phases running together.** Each thread edits only its own phase row, its own phase notes and its own Resume here action, re-reads the file right before writing, and takes the next free decision ID at that moment.
+**Phases running together: these rules win over the steps below.** Each thread edits only its own phase row, its own phase notes and its own Resume here action (step 1 rewrites that action, never a sibling's), and leaves a sibling's in-flight handoff alone. It re-reads the file right before writing and takes the next free decision ID at that moment. The thread that closes the last phase a waiting phase depends on writes that phase's readiness notes and its Resume here action; an earlier one only says what it still waits for.
 
 Run this whenever a chunk of work ends, and always before the session ends. Do not wait for the owner to ask.
 

@@ -455,6 +455,20 @@ S1: passed <!-- rerun -->""")
         _, out = self.run_check(self.write(doc, "ROADMAP.md"), "--repo", repo)
         self.assertEqual(self.warns(out, "handoff:"), [])
 
+    def test_create_plan_of_a_phase_that_runs_together_is_next(self):
+        repo, _ = self.git_repo()
+        doc = ROADMAP.replace(
+            "1. **Owner:** run `/implement plans/p.md`.",
+            "1. **Owner:** run `/implement plans/p.md`.\n2. Beside it, `/create-plan plans/explore-x.md Phase 2 only`.",
+        )
+        a = doc.index("## Phase status")
+        z = doc.index("\n## ", a + 1)
+        for cell, want in (("1", 1), ("none; after 1", 0)):
+            table = ("## Phase status\n\n| Phase | Status | Runs with | Plan |\n|---|---|---|---|\n"
+                     f"| 1 A | Planned | 2 | — |\n| 2 B | Not started | {cell} | — |\n")
+            _, out = self.run_check(self.write(doc[:a] + table + doc[z:], "ROADMAP.md"), "--repo", repo)
+            self.assertEqual(len(self.warns(out, "handoff:")), want, cell)
+
     def test_full_length_head_passes(self):
         repo, _ = self.git_repo()
         full = subprocess.run(["git", "-C", repo, "rev-parse", "HEAD"],
@@ -530,17 +544,24 @@ S1: passed <!-- rerun -->""")
         def msg(*verdicts):
             return self.check_selfclose(self.recheck(verdicts=verdicts, leftovers=filed))
         self.assertEqual(msg("1 · FIXED · product", "2 · PARTIAL · checker"), (0, ""))
-        for bad in (("2 · PARTIAL · product",), ("2 · PARTIAL",),
+        for bad in (("2 · PARTIAL · product",), ("2 · PARTIAL",), ("2 · PARTIAL · product · checker",),
                     ("2 · PARTIAL · checker", "2 · PARTIAL · product")):
             code, text = msg("1 · FIXED · product", *bad)
             self.assertEqual(code, 1, bad)
             self.assertIn("does not have the class checker", text)
+        filed[0] = filed[0].replace("Filed as checker 2026-12-22", "Not filed as checker 2026-12-22 · Open")
+        self.assertEqual(msg("2 · PARTIAL · checker")[0], 1)
 
     def ignored_repo(self):
         subprocess.run(["git", "init", "-q", self.dir], check=True)
         self.write("runs/\n", name=".gitignore")
         self.write("x", name="lost.md", sub="work/runs")
+        self.write("x", name="two words.md", sub="work/runs")
         self.write("x", name="kept.md", sub="work/audits")
+        # tracked although a rule ignores its folder: Git delivers it, so it is not lost
+        self.write("x", name="tracked.md", sub="work/runs")
+        subprocess.run(["git", "-C", self.dir, "add", "-f", "work/audits/kept.md", "work/runs/tracked.md"],
+                       check=True)
 
     def check_ignored(self, line, sub="work/plans", cloud=False):
         path = self.write(line + "\n", sub=sub)
@@ -561,6 +582,10 @@ S1: passed <!-- rerun -->""")
             ("see `runs/lost.md`\nand `../work/runs/lost.md`", "work", False, (0, 1)),  # one per doc
             ("see `runs/lost.md` (local only)", "work/plans", False, (0, 0)),
             ("see `runs/lost.md` (local only)", "work/plans", True, (1, 0)),
+            ("see `runs/lost.md`\nsee `runs/lost.md` (local only)", "work", False, (0, 0)),
+            ("made `runs/lost.md` (created by Step 6)", "work", True, (1, 0)),
+            ("see `runs/two words.md`", "work", True, (1, 0)),
+            ("see `runs/tracked.md`", "work", True, (0, 0)),
             ("see `audits/kept.md`", "work/plans", False, (0, 0)),
             ("see `audits/kept.md`", "work/plans", True, (0, 0)),
             ("see `runs/gone.md`", "work/plans", True, (0, 0)),  # missing: the path check's job

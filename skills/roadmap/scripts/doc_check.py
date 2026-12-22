@@ -17,12 +17,12 @@ Finds the drift that makes a doc lie to the next session:
   size      doc over its byte budget (roadmap 16 KB, handoff 8 KB, explore 20 KB,
             plan 40 KB, page plan 20 KB, findings 16 KB, mocks 16 KB)
   secret    something that looks like a credential (always an error)
-  path      a backticked ~/, /Users/ or doc-relative path (plans/, runs/, handoffs/,
+  path      a backticked ~/, /Users/, /home/ or doc-relative path (plans/, runs/, handoffs/,
             audits/, mocks/, each also behind ../) that does not exist; a line
             marked "(created by Step N)" is skipped
   ignored   a cited path that exists inside the doc's own git work tree but is
             ignored by Git, so no other host ever gets it. One warning per doc,
-            silenced by "(local only)" on the line; in a cloud session (CLAUDE_CODE_REMOTE=true)
+            silenced for a path marked "(local only)" on any line that cites it; in a cloud session (CLAUDE_CODE_REMOTE=true)
             always an error, because the file dies with the session
   starthere Start here lacks the goal, a dated Verified line, Read first, or a
             Next line with a backticked command (explore, plan, pageplan, mocks,
@@ -36,8 +36,9 @@ Finds the drift that makes a doc lie to the next session:
   phase     readiness notes kept for a phase that already shipped
   log       session log not newest-first
   sha       a backticked commit SHA the repo does not know (needs --repo)
-  handoff   the next stage is /create-plan (Start here Next, or the first
-            command in a roadmap's Resume here) but the repo's HEAD is not a
+  handoff   the next stage is /create-plan (Start here Next, or a roadmap's
+            Resume here: its first command, or the command of a phase whose "Runs
+            with" cell names another phase) but the repo's HEAD is not a
             backticked SHA on a Verified line (roadmap: in Environments)
             (needs --repo)
   decision  a Locked-decision ID (D<n>) used twice
@@ -54,8 +55,8 @@ Finds the drift that makes a doc lie to the next session:
             session or dispatcher) and a Verified by that is
             neither the fixer (same text, a word-prefix of it, or session /
             dispatcher / fixer / implementer / self), is accepted open by the
-            owner with a date, or reads "Filed as checker <date>" for an id whose
-            verdict line has the class checker. Prose is never read. Always an error; files dated
+            owner with a date, or ends "Filed as checker <date>" for an id whose
+            verdict lines all have the class checker (the field after the verdict). Prose is never read. Always an error; files dated
             before SELFCLOSE_FROM and those in SELFCLOSE_EXEMPT are skipped
   restatement a mocks README with a line naming the restatement followed, in
             the same cell or the next, by an affirmative decision (Matches,
@@ -465,17 +466,15 @@ def main():
 
     # paths
     seen = set()
-    cited = []  # (line number, token, existing absolute path, marked local only)
+    cited = {}  # existing absolute path -> [first line, token, marked local only on any line]
     for n, line in enumerate(lines, 1):
-        if re.search(r"(?i)\(created by\b", line):
-            continue
+        created = re.search(r"(?i)\(created by\b", line)
         for tok in BACKTICK.findall(line):
             tok = tok.strip()
-            if tok in seen or " " in tok and not tok.startswith(("~/", "/")):
-                continue
             if any(c in tok for c in "<>*…$|{}"):
                 continue
-            if tok.startswith(("~/", "/Users/")):
+            absolute = tok.startswith(("~/", "/Users/", "/home/"))
+            if absolute:
                 cand = os.path.expanduser(tok.rstrip(".,;:)"))
             elif re.match(r"^(\.\./\S|(plans|runs|handoffs|audits|mocks)/\S)", tok):
                 tok_path = tok.split("#", 1)[0]
@@ -487,22 +486,29 @@ def main():
                         cand = up
             else:
                 continue
+            cand = os.path.abspath(re.sub(r":\d+(-\d+)?$", "", cand))
+            if os.path.exists(cand):
+                local_only = "(local only)" in line.lower()
+                cited.setdefault(cand, [n, tok, False])[2] |= local_only
+                continue
+            # a relative token with a space is usually a command, not a path
+            if tok in seen or created or (" " in tok and not absolute):
+                continue
             seen.add(tok)
-            cand = re.sub(r":\d+(-\d+)?$", "", cand)
-            if not os.path.exists(cand):
-                # any other ../ path is often relative to a repo the text talks about
-                if tok.startswith("../") and not re.match(
-                    r"^(\.\./)+(plans|runs|handoffs|audits|mocks)/", tok
-                ):
-                    continue
-                warnings.append(f"path: line {n} `{tok}` does not exist")
-            else:
-                cited.append((n, tok, os.path.abspath(cand), "(local only)" in line.lower()))
+            # a cloud host's path cannot be checked here, and any other ../ path is often
+            # relative to a repo the text talks about
+            if tok.startswith("/home/") and not os.path.isdir("/home/user"):
+                continue
+            if tok.startswith("../") and not re.match(
+                r"^(\.\./)+(plans|runs|handoffs|audits|mocks)/", tok
+            ):
+                continue
+            warnings.append(f"path: line {n} `{tok}` does not exist")
 
     # cited files Git ignores never reach another host
     cloud = os.environ.get("CLAUDE_CODE_REMOTE") == "true"
-    ignored = git_ignored(base, [c[2] for c in cited])
-    lost = [(n, tok) for n, tok, cand, local_only in cited
+    ignored = git_ignored(base, list(cited))
+    lost = [(n, tok) for cand, (n, tok, local_only) in cited.items()
             if cand in ignored and (cloud or not local_only)]
     if lost:
         shown = ", ".join(f"line {n} `{tok}`" for n, tok in lost[:5])
@@ -563,15 +569,23 @@ def main():
 
     # phase table vs plan status, and shipped phases still carrying readiness notes
     shipped_phases = set()
+    together = set()  # phases whose "Runs with" cell names another phase
+    runs_with = None
     title, span = find_section(secs, "Phase status")
     if span:
         for line in lines[span[0] + 1 : span[1]]:
             if not line.startswith("|") or set(line) <= set("|-: "):
                 continue
             cells = [c.strip() for c in line.strip("|").split("|")]
-            if len(cells) < 2 or cells[0].lower() == "phase":
+            if len(cells) < 2:
+                continue
+            if cells[0].lower() == "phase":
+                heads = [c.lower() for c in cells]
+                runs_with = heads.index("runs with") if "runs with" in heads else None
                 continue
             m = re.match(r"\**\s*(\d+)", cells[0])
+            if m and runs_with and len(cells) > runs_with and cells[runs_with][:1].isdigit():
+                together.add(m.group(1))
             row_status = cells[1]
             if m and SHIPPED.search(row_status) and not UNSHIPPED.search(row_status):
                 shipped_phases.add(m.group(1))
@@ -676,7 +690,7 @@ def main():
             # filed as checker needs the class on every verdict line of that id
             classes = {}
             for f in verdicts:
-                classes.setdefault(norm(f[0]), []).append("checker" in [norm(x) for x in f[2:]])
+                classes.setdefault(norm(f[0]), []).append([norm(x) for x in f[2:]] == ["checker"])
             for f in verdicts:
                 m = VERDICT.match(f[1]) if len(f) > 1 else None
                 if not m:
@@ -692,7 +706,7 @@ def main():
                 label = line[:60]
                 if re.search(r"(?i)accepted open by owner\s+20\d\d-\d\d-\d\d", line):
                     continue
-                if re.search(r"(?i)filed as checker\s+20\d\d-\d\d-\d\d", line):
+                if re.fullmatch(r"filed as checker 20\d\d-\d\d-\d\d", norm(f[-1])):
                     if not all(classes.get(norm(f[0]), [False])):
                         errors.append(
                             f"selfclose: leftover '{label}' is filed as checker but its verdict line"
@@ -798,8 +812,8 @@ def main():
             # the next stage is create-plan: its Verified HEAD must be current
             plan_next = None
             if kind in STAGE:
-                nxt = re.search(r"(?im)^\s*[-*]\s+\**\s*next\b[^\n]*", start)
-                if nxt and "/create-plan" in nxt.group(0):
+                nxt = re.findall(r"(?im)^\s*[-*]\s+\**\s*next\b[^\n]*", start)
+                if any("/create-plan" in x for x in nxt):
                     ver = re.findall(r"(?im)^\s*[-*]\s+\**\s*verified\b[^\n]*", start)
                     plan_next = has_head("\n".join(ver))
             elif kind == "roadmap":
@@ -807,8 +821,12 @@ def main():
                 acts = [l for l in lines[rspan[0] + 1 : rspan[1]] if re.match(r"^\d+\.\s", l)] if rspan else []
                 # the first slash command in the first action that has one
                 cmds = [c for l in acts for c in BACKTICK.findall(l) if c.startswith("/")]
-                cmd = cmds[0] if cmds else ""
-                if cmd.startswith("/create-plan"):
+                # … and the command of any phase the table says runs together with another
+                nexts = cmds[:1] + [
+                    c for c in cmds[1:]
+                    if (m := re.search(r"\bPhase (\d+) only", c)) and m.group(1) in together
+                ]
+                if any(c.startswith("/create-plan") for c in nexts):
                     _, espan = find_section(secs, "Environments")
                     env = "\n".join(lines[espan[0] + 1 : espan[1]]) if espan else ""
                     plan_next = has_head(env)
