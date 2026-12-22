@@ -39,7 +39,7 @@ requests that never went through explore are unaffected.
 3. **Confirm authorization:** the user's current request must authorize
    implementation. A `Draft`, `Ready`, or `Explored` label is not permission.
 4. **Resolve who builds and the stance** before any source change. Record any named
-   implementer.
+   implementer; with none named and delegation not otherwise authorized, this session may build.
    - **Chillin:** the session implements everything itself. One helper is allowed, only for an
      independent review, a missing capability or the audit effort bump; the final audit has its
      own auditor. It applies when the request or plan names it, or says sole/session-only
@@ -61,8 +61,8 @@ requests that never went through explore are unaffected.
    substitution. The `/implement` request is the launch authorization for the listed tiers; an
    implementer named in the current request overrides the plan's roster (split and route it per
    `stance` before wave 1). A delegated task with neither tier is asked, for that task only.
-   Launch wave 1 with no pause after planning the dispatch; an agent with no session transcript
-   after two minutes has stalled.
+   Claude Code `subagent` rows launch with no pause between planning and wave 1. A Claude agent
+   with no session transcript two minutes after launch has stalled (stance §5).
 
 ### References (read only the ones the plan needs)
 
@@ -84,10 +84,13 @@ requests that never went through explore are unaffected.
 - When a step cannot be executed as written, adapt if the intent is clear and document the
   deviation; when uncertain, ask. Skipping a dependency is documented and, when material,
   confirmed with the user.
-- Keep the smallest adequate task record outside repositories (scope, who builds, session IDs,
-  acceptance, and the state: `planned`, `executing`, `verifying`, `repairing`, `final review`,
-  `complete`, `partial` or `blocked`). After compaction, recover it before writing. Updates name
-  the task, who runs it, the model, the route and the actual launch state.
+- Keep the smallest adequate task record outside repositories (scope, who builds, stance,
+  dependencies, ownership, session IDs, acceptance, and the state: `planned`, `executing`,
+  `verifying`, `repairing`, `final review`, `complete`, `partial` or `blocked`). After
+  compaction, recover it before writing.
+- Updates, handoffs and results, repairs included, name each task, its manager, who runs it (this
+  session, a subagent, or an agent with its launch method), the model, the route and the state on
+  launch evidence (planned, running, blocked or finished). Mark missing information unknown.
 - The named implementer owns implementation and ordinary repairs. A planner may inspect,
   coordinate, run non-mutating checks, and capture browser evidence but may not take
   over because a launch failed or verification found a defect.
@@ -136,7 +139,8 @@ not verify live provider readiness.
 reports `STATUS: done`; only a pass counts. A failed smoke test launches the row's fallback; a
 first acceptance failure returns to the same agent with the failing output; a second asks the
 owner for an escalation tier (any family, never pre-set); a failed escalation is `blocked`. At
-close, write one outcome line per delegated task (stance §7) and report it.
+close (complete, partial or blocked), write one outcome line per delegated task (stance §7) and
+report it.
 
 ---
 
