@@ -40,10 +40,11 @@ requests that never went through explore are unaffected.
    implementation. A `Draft`, `Ready`, or `Explored` label is not permission.
 4. **Resolve who builds and the stance** before any source change. Record any named
    implementer.
-   - **Chillin:** the session implements everything itself, starts no agent or subagent, and
-     only the final audit uses another reader. It applies when the request or plan names it, or
-     says sole/session-only implementation or no agents/subagents. An explicit no-delegation
-     instruction also excludes optional review or capability agents and headless substitutes.
+   - **Chillin:** the session implements everything itself. One helper is allowed, only for an
+     independent review, a missing capability or the audit effort bump; the final audit has its
+     own auditor. It applies when the request or plan names it, or says sole/session-only
+     implementation or no agents/subagents. An explicit no-delegation instruction also rules out
+     that optional reviewer or capability helper, and headless substitutes.
    - **Neither a stance nor such a constraint:** announce “No stance was specified, so I’ll use
      Vibin.” A stance does not select or launch a model.
    - **Read `~/.agents/skills/stance/SKILL.md` first** when work is delegated, the stance is
