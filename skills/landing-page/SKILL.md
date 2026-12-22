@@ -15,7 +15,7 @@ description: >-
 
 A landing page wins one intent: **one offer → one audience → one primary action.** This skill decides what the page says and how it is structured, then builds it on the shared floor. How it looks comes from a direction; how well it is built comes from the floor.
 
-**Decision points:** If an interactive question tool (e.g. `AskUserQuestion`) is available, use it with 2–4 prefilled options, recommended option first and labeled "(Recommended)". Otherwise, print the same options as a numbered list in chat, state the recommended number, and wait for a reply. Never proceed past a decision point on an assumption.
+**Decision points:** ask with the host's question tool, 2 to 4 options, the recommended one first (never on a model tier); without one, print a numbered list. Wait for the answer; never proceed on an assumption.
 
 ## Two ways in
 
@@ -102,7 +102,7 @@ Too many CTAs above the fold; a vague promise ("streamline", "optimize"); a feat
 
 ### Where the plan goes
 
-- **Standalone:** save it to `plans/page-plan-YYYY-MM-DD-<slug>.md` in the work folder's `plans/`, outside product repos, as explore does (`handoff` skill → Paths). Give it a Start here block and run the cold-start gate (`~/.agents/skills/handoff/references/cold-start-gate.md`; its checker detects a `# Page plan:` title as `--kind pageplan`), so the build can resume in a new session with `/landing-page <plan path>`.
+- **Standalone:** save it to `plans/page-plan-YYYY-MM-DD-<slug>.md` in the work folder's `plans/`, outside product repos, as explore does ([paths](../handoff/references/paths.md)). Give it a Start here block and run the cold-start gate (`~/.agents/skills/handoff/references/cold-start-gate.md`; its checker detects a `# Page plan:` title as `--kind pageplan`), so the build can resume in a new session with `/landing-page <plan path>`.
 - **Inside explore-design:** write the same content to the mocks folder's `content.md`, the only copy source for every mock, and the open facts to `owner-questions.md`. Then return to explore-design.
 
 **STOP** for approval of the plan. Apply corrections and show what changed.
@@ -121,7 +121,7 @@ Design sources: [router](../explore-design/references/router.md), brand first, m
 - Build **section by section** in this order: hero, benefits, how it works, proof, FAQ, final CTA, then the remaining sections from the plan. Never regenerate the whole page on an iteration; edit the section concerned.
 - Build on the floor ([ui-build](../implement/references/ui-build.md) Pillars 1–4 and [page craft](../implement/references/ui-build/page-craft.md)) plus the chosen direction file. A direction changes the look, never the floor.
 - Use the approved plan's copy word for word; tagged placeholders stay visible.
-- Render at phone (390px) and desktop (1440px) after each section that changes layout; fix overflow and reading problems before the next section.
+- Render at phone (390px) and desktop (1440px) after each section that changes layout; fix overflow and reading problems before the next section. Before the owner sees the page, run the [window check](../explore-design/references/coded-mocks.md#window-check).
 
 ## 5. Launch
 

@@ -4,7 +4,7 @@ Read before calling a build of real size done.
 
 Trace every connection in a build end-to-end — presence and wiring only — so nothing is missing, broken, or orphaned.
 
-**Decision points:** If an interactive question tool (e.g. `AskUserQuestion`) is available, use it with 2–4 prefilled options, recommended option first and labeled "(Recommended)". Otherwise, print the same options as a numbered list in chat, state the recommended number, and wait for a reply. Never proceed past a decision point on an assumption.
+**Decision points:** ask with the host's question tool, 2 to 4 options, the recommended one first (never on a model tier); without one, print a numbered list. Wait for the answer; never proceed on an assumption.
 
 Three behaviors define this check:
 
