@@ -10,7 +10,7 @@ a new session on any host starts the next stage from its paste line alone.
    - **Read first:** each path with its reason ("this doc only" when it carries everything);
    - **Next:** the exact paste command in backticks (`/create-plan <path>`, `/implement <path>`,
      `/work-audit fix <path>`);
-   - the line "No `/handoff` needed" (older docs say "No `/prime` or `/handoff` needed"; both pass).
+   - the line "No `/handoff` needed".
 2. **Decisions made in chat** during or after the stage are copied into the doc (Discovery Notes,
    Design Decisions or Locked decisions), dated. A decision left only in chat is lost. The
    confirmed restatement is on disk verbatim (`restatement.md` beside a mocks README; the
@@ -33,36 +33,30 @@ a new session on any host starts the next stage from its paste line alone.
 
    A failed probe becomes a doc change (a step, an owner pre-flight item), never "check later".
 6. **Check and stamp.** Run
-   `python3 ~/.agents/skills/roadmap/scripts/doc_check.py --text [--kind <kind>] [--repo <repo>] <doc>`.
-   For new plans include --require-decisions. Fix every ERROR; fix each WARN or say why it stays. Then add "cold-start pass <YYYY-MM-DD>" to
-   Start here.
+   `python3 ~/.agents/skills/roadmap/scripts/doc_check.py --text [--kind <kind>] [--repo <repo>] <doc>`
+   (`--require-decisions` for new plans). Fix every ERROR; fix each WARN or say why it stays. Then
+   add "cold-start pass <YYYY-MM-DD>" to Start here.
 7. **Next-stage start.** The skill that reads the doc first re-checks its Verified line cheaply
    (HEAD, `git status --short`, the paths it will act on). A mismatch is reported in one line and
    folded into the doc before work starts. A doc written on another host is read through
-   `handoff` skill → Paths → Another host's paths (pull first, then map the root prefix).
-8. **Publish, last** (after step 6's stamp, so the pushed copy is the final one; an urgent stop also
-   publishes once early, `handoff` skill §3). When the doc sits under a `Workcycle root` (`handoff`
-   skill → Paths) that is the top of a git work tree, publish its work folder so a session on
-   another host (a cloud thread, the Mac) resumes from the pushed copy: `python3
-   ~/.agents/skills/handoff/scripts/publish_workcycle.py --stage <stage> <work folder>`. It refuses
-   while anything is already staged in the root, pulls with `--ff-only`, commits only the paths
-   given (never the whole root; the root's commit hooks run), refuses earlier unpushed commits
-   (checked one by one) that touch other paths and anything that looks like a secret, pushes the
-   commit to the upstream branch without force (refusing a remote with several push URLs or one that
-   differs from its fetch URL), and confirms the remote branch holds it. A line `standing go: yes …`
-   or `standing go: commit and push …` in `~/.agents/local/workcycle.md` → `## Workcycle publish` (not in a
-   code block; any other `standing go:` value there withholds it) lets it run unasked; on exit 3
-   ask the owner ("Push the workcycle docs for <work folder>?") and, on a yes, run the same command
-   with `--owner-approved`. Pass the calling stage's own name (`explore`, `create-plan`,
-   `implement`, `handoff`, `end`, …). An unindented `publish at:` line in that section (for
-   example `publish at: handoff, end`) limits publishing to those stages: any other `--stage` exits 0
-   "deferred" and queues its paths in the root's git dir, and the next publishing stage carries
-   every queued path (with no paths of its own it publishes the queue alone). Cloud sessions
-   ignore the line and always publish; without it every stage publishes. Exit 4 (staged files,
-   an ignored path, an unreadable publish queue, pull, push, scope, commit or HEAD-moved problem)
-   and 5 (secret) stop and go to the owner with the script's message. Skip this step when no root is set or the
-   root is not a git repo. In a cloud session (`CLAUDE_CODE_REMOTE=true`) never skip it: the VM's
-   files do not outlast the session.
+   [another host's paths](paths.md#another-hosts-paths).
+8. **Publish, last** (after the stamp, so the pushed copy is final; an urgent stop also publishes
+   once early, `handoff` skill §3). When the doc sits under a `Workcycle root` ([paths](paths.md))
+   that is the top of a git work tree, publish its work folder so a session on another host resumes
+   from the pushed copy: `python3 ~/.agents/skills/handoff/scripts/publish_workcycle.py --stage
+   <stage> <work folder>`, with the calling stage's own name (`explore`, `create-plan`,
+   `implement`, `handoff`, `end`, …) and only the paths this stage owns, never the whole root.
+   The script does the safe pull, secret scan, scoped commit and push; the text at its top has the
+   detail. What to do with its exit code:
+   - **0:** published, nothing to publish, or "deferred" (a `publish at:` setting; the paths are
+     queued for the next publishing stage).
+   - **3:** no standing go in `~/.agents/local/workcycle.md`. Ask the owner ("Push the workcycle
+     docs for <work folder>?") and, on a yes, run the same command with `--owner-approved`.
+   - **4** (staged files, pull, push, scope or commit problem) and **5** (secret found): stop and
+     give the owner the script's message.
+
+   Skip this step when no root is set or the root is not a git repo. In a cloud session
+   (`CLAUDE_CODE_REMOTE=true`) never skip it: the VM's files do not outlast the session.
 
 ## When create-plan is next
 
@@ -78,5 +72,3 @@ the roadmap's Resume here and Environments, and the closing plan's Start here.
 
 Then run step 6 with `--repo` on each refreshed doc: `doc_check.py` warns when the next stage is
 create-plan and the repo's HEAD is missing.
-
-Mid-task pauses and urgent stops stay with the `handoff` skill (pause mode reuses steps 1–6 and 8).
