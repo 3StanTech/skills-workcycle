@@ -20,7 +20,7 @@ Fresh agents verify the work in scope, fix the unambiguous, and leave a clean co
 
 **Decision points:** ask with the host's question tool, 2 to 4 options, the recommended one first (never on a model tier); without one, print a numbered list. Wait for the answer; never proceed on an assumption.
 
-**Cloud session** (`CLAUDE_CODE_REMOTE=true`): the audit never runs there. Follow [cloud sessions](references/cloud.md) instead of Phase 0.
+**Cloud session** (`CLAUDE_CODE_REMOTE=true`): the audit never runs there. Follow [cloud sessions](references/cloud.md) instead of Phase 0. A session on the owner's machine that receives such an audit (its paste line says "cloud hand-off", or names a pushed branch and SHA) reads the same file first.
 
 ## Invocation
 
@@ -59,7 +59,7 @@ Rounds are the same at both depths (Phase 6).
 
 ## Findings file
 
-`<work folder>/audits/<YYYY-MM-DD>-<slug>.md`: the plan's or roadmap's work folder, else a new one; without a workcycle root, `<handoffs-root>/audits/` ([paths](../handoff/references/paths.md)). Never inside a product repo. Written from Phase 1 onward and updated after each phase, so it is the resume point for a cut-off audit.
+`<work folder>/audits/<YYYY-MM-DD>-<slug>.md`: the plan's or roadmap's work folder, else a new one; without a workcycle root, `<handoffs-root>/audits/` ([paths](../handoff/references/paths.md)). Never inside a product repo. Written from Phase 1 onward and updated after each phase, so it is the resume point for a cut-off audit; `/handoff now` points at it.
 
 Sections, in order (Light uses the same ones, short): `## Start here` (goal and scope, `Verified` with each repo's HEAD, Read first, Next = `/work-audit fix <this path>` or the commit flow, "No `/handoff` needed"), Brief (with the triage lines), Findings, `## Unproven` (the auditors' lists merged, or "none"; the last look ends each line with its outcome, `· holds` or `· accepted by owner YYYY-MM-DD`), Triage, Fixes, `## Re-check` (whenever fixes ran), Checks, `## Filed, not fixed`, `## Open items` (questions and findings still open), `Status: Open | Closed`.
 
@@ -103,7 +103,7 @@ A tight map for blank agents, in the findings file:
 - What was built or changed, in which scope mode, and what the plan required.
 - Which files were touched, **via edits and via shell** (scripts, moves, deletes, generators); in `range` mode the range's list, in `plan`/`roadmap` mode the doc's repos, commits and live targets. **This list is authoritative for ownership.**
 - Which systems the work plausibly touches (docs, configs, indexes, sibling files).
-- **Incident checklist:** when `~/.agents/local/workcycle.md` has a `work-audit incident checklist` section, read the file it names and copy in only the items whose trigger matches the diff or file list. No section: skip, and Coverage says "no incident checklist". (Item format and upkeep are in that file; an item is `<id> · Trigger · Check · Source`, added when the same miss has happened twice or the owner asks, deleted once a script or hook enforces it.)
+- **Incident checklist:** when `~/.agents/local/workcycle.md` has a `work-audit incident checklist` section, read the file it names and copy in only the items whose trigger matches the diff or file list. No section: skip, and Coverage says "no incident checklist". (Item format and upkeep are in that file; an item is `<id> · Trigger · Check · Source`, added when the same miss has happened twice or the owner asks, and only if a diff can show its trigger; deleted once a script or hook enforces it.)
 
 ### Phase 2: Recon
 
@@ -141,22 +141,22 @@ Deduplicate, discard false positives, confirm or correct each score, then sort:
 | Unambiguous, 5+, product or checker | the fix pass |
 | Destructive or ambiguous | a question to the owner; a fix that depends on it waits |
 | Under 5 | `## Filed, not fixed` |
-| Pre-existing, any score | filed, marked `Pre-existing`; the owner chooses in Phase 7 |
-| Pre-existing **security** | an owner question now: chosen, it joins this fix pass (in `report` mode, `## Fix queue`); under "no questions" it stays `Filed`, listed first in the report and in `## Open items` |
+| Pre-existing, any score (a checker item another fix depends on aside) | filed, marked `Pre-existing`; the owner chooses in Phase 7 |
+| Pre-existing **security** | an owner question now: chosen, it joins this fix pass (in `report` mode, `## Fix queue`) and its line reads `Fix requested by owner YYYY-MM-DD`; declined, `Accepted by owner YYYY-MM-DD`; under "no questions" it stays `Filed`, listed first in the report and in `## Open items` |
 
 A filed finding whose fix another finding depends on is fixed with it, and the report says why. When that filed finding is a pre-existing product one, both wait for the owner's answer to it: chosen, they run Phases 5–6 together; not chosen, the dependent goes to `## Open items` as blocked by it.
 
-Review the threshold after three audits: if nothing was filed, or the owner asked to fix most filed items, say so in the report.
+Review the threshold and the incident checklist after three audits: if nothing was filed, or the owner asked to fix most filed items, say so in the report.
 
 ### Phase 5: Fix pass
 
-Fixes go to the named implementer as ordinary repairs (stance §6 ladder), one writer per file. **Fix agents never touch git** (no `add`, `stash` or `commit`). A filed checker item that another fix depends on is fixed here with it. Pre-existing findings go in only when the owner chose them, with any finding that waited on them; they keep their Origin and are not logged against the fixer.
+Fixes go to the named implementer as ordinary repairs (stance §6 ladder), one writer per file. **Fix agents never touch git** (no `add`, `stash` or `commit`). A filed checker item that another fix depends on, pre-existing or not, is fixed here with it, without a question. Any other pre-existing finding goes in only when the owner chose it, with any finding that waited on it; pre-existing findings keep their Origin and are not logged against the fixer.
 
 ### Phase 6: Re-verify
 
 The re-check (auditor tier) confirms fixes hold and nothing new broke, **by execution** where possible. Its brief carries every earlier report and verdict, the class sweep and the sibling list. It probes the fixed loci and the listed siblings first, then whatever the fixes changed; it does not rerun every lens from scratch.
 
-**Rounds.** Fix and re-check again only while a **product** finding scoring 5+ is open. There is no round limit; the limits are per finding:
+**Rounds.** Fix and re-check again only while a **product** finding scoring 5+ is open. A fix the owner asked for that is not FIXED counts as one, whatever its score, everywhere this phase says "product finding scoring 5+"; only the effort bump keeps to the score. There is no round limit; the limits are per finding:
 
 | After a re-check | What happens |
 |---|---|
@@ -195,7 +195,7 @@ Product leftovers also go to `## Open items`, and the file stays Open until they
 
 Short summary: scope, depth and verdict; what was audited, fixed, and waiting on the owner; the findings file path. The fixed list is exactly the set the commit step picks up. End with "Clean — run the commit flow when ready" (the workspace's own flow), or the release result when a go was given. In `report` mode, end with the Fix queue count and `/work-audit fix <findings-file>`.
 
-**Filed items:** list all with their scores. Checker ones are listed only, never asked about (a pre-existing security one was asked in Phase 4). For the product ones not yet answered, ask one multi-select question: which to fix (none preselected; pre-existing ones scoring 5 or more first). Chosen ones, with any finding that waited on them, run Phases 5–6 (in `report` mode they join `## Fix queue`). Under "no questions" they stay `Filed` and the report says so.
+**Filed items:** list all with their scores. Checker ones are listed only, never asked about (a pre-existing security one was asked in Phase 4). Items answered in Phase 4 are listed with that answer, not asked again. For the product ones not yet answered, ask one multi-select question: which to fix (none preselected; pre-existing ones scoring 5 or more first). Chosen ones, with any finding that waited on them, run Phases 5–6 (in `report` mode they join `## Fix queue`) and their lines read `Fix requested by owner YYYY-MM-DD`; the rest read `Accepted by owner YYYY-MM-DD`. Under "no questions" they stay `Filed` and the report says so.
 
 **Coverage (required):** parallel or sequential; depth; lenses skipped; not-ours files left alone; rounds run; last look (who, result, or why not required); effort bump used (from → to); leftovers and who verified each; filed count, with checker items listed; judge files changed; checklist items matched (ids), or "no incident checklist".
 

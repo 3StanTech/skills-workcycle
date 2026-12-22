@@ -5,7 +5,7 @@ Read this when `CLAUDE_CODE_REMOTE=true` (a Claude Project's cloud threads inclu
 **In the cloud session**, instead of Phase 0:
 
 1. Ask the owner for the go to commit and push the work branch: the machine sees cloud work only through the remote. Without the go, stop and say the audit cannot be handed off. The stage docs the audit reads (plan, roadmap, findings file) publish to the private workcycle root through cold-start gate step 8 (its standing go, or its own ask), never needing a second go.
-2. Record each repo's pushed branch and full SHA, and write the paste line: `/work-audit <light|full> <scope>` naming the branch, the range and the plan path, plus the auditor tier when one is named.
+2. Record each repo's pushed branch and full SHA, and write the paste line: `/work-audit <light|full> <scope>` naming the branch, the range and the plan path, plus the auditor tier when one is named. End it with "(cloud hand-off, <branch> at <SHA>)", which tells the receiving session to read this file.
 3. Tell the owner how to start it on their machine: in a Claude Project, a thread on their computer in the repo's folder (**Work locally** in the **+** menu, or ask the project conversation to run that thread on their computer); outside a project, a local session in the repo. Then paste the line.
 4. Stop. The work's state is "audit pending (local)", never complete.
 
