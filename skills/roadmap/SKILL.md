@@ -62,7 +62,7 @@ Only the chained Update then Status runs two modes in one invocation. Create and
 1. **Read the sources once:** the explore doc, any approved mock or design, the first plan if one exists, and the newest handoff for this work.
 2. **Ask one decision-point round** for anything the sources do not settle: the `/end` milestones (when agents should *suggest* a fold; recommend after the middle phase and after the final phase), the slug, and any locked decision that is still ambiguous.
 3. **Create the folder**, the roadmap's work folder (reuse the explore doc's work folder when it has one; `handoff` skill → Paths), with `ROADMAP.md`. Put the initiative's explore doc and phase plans in `plans/` there, implement run records in `runs/`, and mid-task handoffs in `handoffs/`. Owner-only secret files go in the secret folder (`handoff` §2 step 2), never beside the docs: a workcycle root may be a pushed repo.
-4. **Fill the template, distilling instead of copying.** Copy only what defines the goal: vision, definition of done, users, phase order, must-have / can-wait, out of scope, and locked UX decisions as one line each. For everything else, write the path to the source and say which section to open when.
+4. **Fill the template, distilling instead of copying.** Copy only what defines the goal: vision, definition of done, users, phase order, must-have / can-wait, out of scope, and locked UX decisions as one line each. For everything else, write the path to the source and say which section to open when. Fill the "Runs with" column, the phase order and the file-ownership decision from the explore doc's `## Parallel work`; when it has none, run explore's Stage 4 parallel check now. Resume here names one paste line per phase of the first wave.
 5. **Point to it from `master.md`.** Add one line under `## Active roadmaps` (create the section if missing): `- <Initiative> (Active, Phase <N>): <path to ROADMAP.md>`. This is the only `master.md` edit this skill makes; everything else waits for `/end`.
 6. **Supersede the handoffs.** Add this first line to every older handoff for this work: `> **Superseded for resuming:** read <path to ROADMAP.md> first. Kept as history.`
 7. **Check it:** step 5, items 7–8.
@@ -79,6 +79,8 @@ The roadmap is the whole reading budget. That is how this skill saves tokens.
 6. **Open with a short agenda:** at most six state lines (the current phase and its status, one line per drift fixed, one per due reminder, including due lines in `master.md` `## Reminders`), then a decision-point menu of 3 concrete next actions from Resume here, saying who acts and which approval each needs.
 
 ## 5. Update (end of a work chunk)
+
+**Phases running together.** Each thread edits only its own phase row, its own phase notes and its own Resume here action, re-reads the file right before writing, and takes the next free decision ID at that moment.
 
 Run this whenever a chunk of work ends, and always before the session ends. Do not wait for the owner to ask.
 

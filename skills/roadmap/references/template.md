@@ -19,7 +19,7 @@ In-flight handoff: none
   - <observable outcome>
   - <observable outcome>
 - **Users:** <who, and who it is not for>
-- **Phase order:** 1 <name> → 2 <name> → 3 <name>
+- **Phase order:** 1 <name> + 2 <name> → 3 <name> (`+` runs together, `→` waits)
 - **Must have:** <component IDs or short names> · **Can wait:** <…>
 - **Out of scope:** <…>
 
@@ -36,6 +36,7 @@ IDs are permanent: a new decision takes the next number; a replaced one stays, m
 - **D3 UX:** <a decision from the approved mock; one ID per decision>
 - **D4 Pushes, deploys and production writes:** <the rule, e.g. the owner's explicit go each time>
 - **D5 `/end` milestones:** <when agents suggest a fold>
+- **D6 File ownership while phases <1 and 2> run together:** <phase 1 owns …; phase 2 owns …; each in its own worktree; shared one at a time: merges, this file> (omit when no phases run together)
 
 Asked every phase, never locked: implementer model, effort and stance; permission before creating test infrastructure (databases, branches, preview deploys; local disposables need none).
 
@@ -45,10 +46,10 @@ Asked every phase, never locked: implementer model, effort and stance; permissio
 
 ## Phase status
 
-| Phase | Status | Plan | Shipped on | Notes |
-|---|---|---|---|---|
-| 1 <name> | Not started | — | — | |
-| 2 <name> | Not started | — | — | |
+| Phase | Status | Runs with | Plan | Shipped on | Notes |
+|---|---|---|---|---|---|
+| 1 <name> | Not started | <2, or none> | — | — | |
+| 2 <name> | Not started | <1, or none; after N> | — | — | |
 
 Status values: Not started · Planned · In progress · Shipped · Closed · Dropped. A phase is Shipped when its code is live and Closed when its live check passed and the follow-ups are carried below.
 
