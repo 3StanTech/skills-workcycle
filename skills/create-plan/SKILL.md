@@ -41,7 +41,7 @@ Carry confirmed scope, exclusions and the outside check forward. Reopen only cha
 
 Save to `plans/YYYY-MM-DD-<slug>.md` (today's date, a short kebab-case slug) in the work folder ([paths](../handoff/references/paths.md)): the explore doc's when one was given, the roadmap's when a roadmap governs the work, else a new one. Never write into a product repo or commit AI-process artifacts to one.
 
-Fill every section with specific content, or "N/A" with a reason. Implement will execute this plan, so each step needs enough detail to run without a follow-up question. Someone unfamiliar with the project should be able to follow it.
+Fill every section with specific content, or "N/A" with a reason. Implement will execute this plan, so each step needs enough detail to run without a follow-up question. Someone unfamiliar with the project should be able to follow it. Model names belong only in Orchestration, never as a stage requirement.
 
 ### Plan format
 
