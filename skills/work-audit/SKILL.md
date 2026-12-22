@@ -53,6 +53,7 @@ scope = session (default) | range <base>..<head> | plan <path> | roadmap <path>
 | Auditors | 1 | one repo: 3 (A plan fidelity + ripple; B correctness + sequence simulation + security lens; C cleanup + system fit). More repos: one per repo, all 7 lenses |
 | Lenses | 2 Correctness, 3 Ripple, 5 Cleanup | all 7 |
 | Proof | the project's mechanical checks (type-check, lint, tests, build) + one realistic usage path | every realistic path; live walk by the dispatcher |
+| Fixes | scored 5+; unambiguous only | scored 5+ |
 | Last look | part of every re-check, so a clean re-check is also the last look | one fresh auditor, after the last product fix |
 
 Rounds are the same at both depths (Phase 6).
@@ -61,9 +62,9 @@ Rounds are the same at both depths (Phase 6).
 
 `<work folder>/audits/<YYYY-MM-DD>-<slug>.md`: the plan's or roadmap's work folder, else a new one; without a workcycle root, `<handoffs-root>/audits/` ([paths](../handoff/references/paths.md)). Never inside a product repo. Written from Phase 1 onward and updated after each phase, so it is the resume point for a cut-off audit; `/handoff now` points at it.
 
-Sections, in order (Light uses the same ones, short): `## Start here` (goal and scope, `Verified` with each repo's HEAD, Read first, Next = `/work-audit fix <this path>` or the commit flow, "No `/handoff` needed"), Brief (with the triage lines), Findings, `## Unproven` (the auditors' lists merged, or "none"; the last look ends each line with its outcome, `· holds` or `· accepted by owner YYYY-MM-DD`), Triage, Fixes, `## Re-check` (whenever fixes ran), Checks, `## Filed, not fixed`, `## Open items` (questions and findings still open), `Status: Open | Closed`.
+Sections, in order (Light uses the same ones, short): `## Start here` (goal and scope, `Verified` with each repo's HEAD, Read first, Next = `/work-audit fix <this path>` or the commit flow, "No `/handoff` needed"), Brief (with the triage lines), Findings, `## Unproven` (the auditors' lists merged, or "none"; the last look ends each line with exactly `· holds` or `· accepted by owner YYYY-MM-DD`, any evidence in a field before it), Triage, Fixes, `## Re-check` (whenever fixes ran), Checks, `## Filed, not fixed`, `## Open items` (questions and findings still open), `Status: Open | Closed`.
 
-`## Re-check` begins with `Judged at: <repo>@<sha>` per repo, plus the content hash of each scoped file that differs from that commit (mtimes for `--files` scopes). Then every re-checked finding and every NEW one, the last look's included, gets a verdict line; each PARTIAL, NOT FIXED or NEW one also gets a Leftovers line with the same id. A NEW product item under 5 goes to `## Filed, not fixed` instead and gets no verdict line.
+`## Re-check` begins with `Judged at: <repo>@<sha>` per repo, plus the content hash of each scoped file that differs from that commit (mtimes for `--files` scopes). Then every re-checked finding and every NEW one, the last look's included, gets a verdict line with its latest verdict; each PARTIAL, NOT FIXED or NEW one also gets a Leftovers line with the same id. A NEW product item under 5 goes to `## Filed, not fixed` instead and gets no verdict line.
 
 ```markdown
 ### Verdicts
@@ -78,7 +79,7 @@ Sections, in order (Light uses the same ones, short): `## Start here` (goal and 
 
 **Checks:** each failed check gets one [failure-record](../implement/references/verification.md#failure-record) line. An `unknown` one stays in Open items until it is classified or the owner accepts it.
 
-**Closed** needs open items "none"; an outcome on every Unproven line; every Leftovers line FIXED with `Verified by` different from `Fixed by`, accepted open by the owner, or (checker only) filed as checker; and the owner's Phase 7 answer for each filed product item, unless the request said "no questions". `doc_check.py --kind findings` refuses a Closed file otherwise. `/end` archives closed files.
+**Closed** needs open items "none"; an outcome on every Unproven line; every Leftovers line FIXED with `Verified by` different from `Fixed by`, accepted open by the owner, or (checker only) filed as checker; and the owner's Phase 7 answer for each filed product item, unless the request said "no questions". Of these, `doc_check.py --kind findings` checks only each Unproven line's outcome, that every verdict other than FIXED has a Leftovers line, and how each Leftovers line closes. Check by hand: open items "none", no Unproven section or verdict line missing, and the owner's answer for each filed product item. `/end` archives closed files.
 
 **Last write:** run the cold-start gate (`~/.agents/skills/handoff/references/cold-start-gate.md`) on the file at the end of Phase 7 and whenever an audit stops early; a Closed file needs only the doc check and the publish step.
 
@@ -91,7 +92,7 @@ Phases 0, 1 and 4 run in the main session; the rest go to agents when available,
 1. Run `python3 ~/.agents/skills/work-audit/scripts/triage.py` with the scope's repos and `--range`, `--worktree` or `--files` (non-git work: add `--base-dir <snapshot>` to count real diff lines; `--scope-kind plan|roadmap` when relevant; each client root listed under `work-audit client roots` in `~/.agents/local/workcycle.md` as `--client-root`). Print its three lines verbatim in chat. The owner may override the verdict.
 2. **Auditor:** always named by the owner. First hit wins: the request ("reviews" or "reviewer" means the auditor), the plan's Reviewer field (older plans may name it in a column), then a question (model + effort, from `python3 ~/.agents/skills/stance/scripts/route.py menu`, none preselected). Read-only, lane A, any family. The re-check uses the same tier. **Fixer:** the plan's named implementer, else asked.
 3. **Release authority** comes from the request; the default is never to commit. **Live targets** are those the plan lists; default none.
-4. Ask only for values still missing; when all are known, ask nothing.
+4. Ask only for values still missing (a tier nobody named, an uncertain scope); when all are known, ask nothing.
 5. **Plan-only turn:** read-only auditors still run; fixes wait for a later typed `/work-audit`.
 
 **Fallback:** if `route.py` or the agent route is unavailable, the main session runs the lenses as sequential read-only passes, then fixes, and the report says "sequential, no Orchestration". A Full audit's last look still needs a fresh reader: leave the file Open with the last-look brief in it and give the owner the paste line for a new session, or ask whether this session's own look is enough.
@@ -107,9 +108,9 @@ A tight map for blank agents, in the findings file:
 
 ### Phase 2: Recon
 
-Compare on-disk state with the brief (`git status` and `git diff HEAD`; `git diff <base>..<head>`; each listed repo and commit) and classify every changed file as **ours / not-ours / uncertain**, by evidence, not by how it looks.
+One recon agent, or a sequential pass, compares on-disk state with the brief (`git status` and `git diff HEAD`; `git diff <base>..<head>`; each listed repo and commit) and classifies every changed file as **ours / not-ours / uncertain**, by evidence, not by how it looks.
 
-- Fix-eligible only if it is in the brief. In `session` mode, known shared meta files (instruction file, docs, memory index, indexes) also qualify; in the other modes a file outside the scope qualifies only once the brief is expanded with evidence.
+- Fix-eligible only if it is in the brief. In `session` mode, known shared meta files (instruction file, docs, memory index, indexes) also qualify; in the other modes a file outside the scope qualifies only once the brief is expanded with evidence; otherwise it is a question.
 - Everything else dirty is not-ours and untouched. Uncertain becomes a question, never a silent fix.
 
 **Judge files** are changed files that judge this work: tests, CI workflows, hooks, lint and type configs, checker scripts, the audit's own rule files. A change does not edit its own judge unasked:
@@ -141,16 +142,16 @@ Deduplicate, discard false positives, confirm or correct each score, then sort:
 | Unambiguous, 5+, product or checker | the fix pass |
 | Destructive or ambiguous | a question to the owner; a fix that depends on it waits |
 | Under 5 | `## Filed, not fixed` |
-| Pre-existing, any score (a checker item another fix depends on aside) | filed, marked `Pre-existing`; the owner chooses in Phase 7 |
+| Pre-existing, any score (a non-security checker item another fix depends on aside) | filed, marked `Pre-existing`; the owner chooses in Phase 7 |
 | Pre-existing **security** | an owner question now: chosen, it joins this fix pass (in `report` mode, `## Fix queue`) and its line reads `Fix requested by owner YYYY-MM-DD`; declined, `Accepted by owner YYYY-MM-DD`; under "no questions" it stays `Filed`, listed first in the report and in `## Open items` |
 
-A filed finding whose fix another finding depends on is fixed with it, and the report says why. When that filed finding is a pre-existing product one, both wait for the owner's answer to it: chosen, they run Phases 5–6 together; not chosen, the dependent goes to `## Open items` as blocked by it.
+A filed finding whose fix another finding depends on is fixed with it, and the report says why. When that filed finding is a pre-existing product or security one, both wait for the owner's answer to it: chosen, they run Phases 5–6 together; not chosen (declined, or "no questions"), the dependent goes to `## Open items` as blocked by it, and the report says so.
 
 Review the threshold and the incident checklist after three audits: if nothing was filed, or the owner asked to fix most filed items, say so in the report.
 
 ### Phase 5: Fix pass
 
-Fixes go to the named implementer as ordinary repairs (stance §6 ladder), one writer per file. **Fix agents never touch git** (no `add`, `stash` or `commit`). A filed checker item that another fix depends on, pre-existing or not, is fixed here with it, without a question. Any other pre-existing finding goes in only when the owner chose it, with any finding that waited on it; pre-existing findings keep their Origin and are not logged against the fixer.
+Fixes go to the named implementer as ordinary repairs (stance §6 ladder), one writer per file; a sequential pass fixes one file at a time. **Fix agents never touch git** (no `add`, `stash` or `commit`). A filed checker item that another fix depends on, pre-existing or not, is fixed here with it, without a question, unless it is a pre-existing security one: that waits for the owner's answer (Phase 4). Any other pre-existing finding goes in only when the owner chose it, with any finding that waited on it; pre-existing findings keep their Origin and are not logged against the fixer.
 
 ### Phase 6: Re-verify
 
@@ -189,7 +190,7 @@ Product leftovers also go to `## Open items`, and the file stays Open until they
 
 **Clean re-verify** means no product finding scoring 5+ is open and the last look, when required, is clean. Filed checker findings block nothing. A failed gate still classed `unknown` blocks.
 
-**Release (explicit go only):** with "commit and push" (or equivalent) in the request, after a clean re-verify and once every owner question that can add to the fix set is settled and re-checked, the dispatcher stages exactly the reported fix set, commits with no attribution, pushes, and runs `~/.agents/scripts/wait-ci-deploy.sh` in the foreground, reporting its result. `report` mode never releases.
+**Release (explicit go only):** with "commit and push" (or equivalent) in the request, after a clean re-verify and once every owner question that can add to the fix set (Phase 4's and Phase 7's; none under "no questions") is settled and the fixes it added are re-checked clean, the dispatcher stages exactly the reported fix set, commits with no attribution, pushes, and runs `~/.agents/scripts/wait-ci-deploy.sh` in the foreground, reporting its result. `report` mode never releases.
 
 ### Phase 7: Report
 
