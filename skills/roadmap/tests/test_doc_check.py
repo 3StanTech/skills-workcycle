@@ -455,6 +455,20 @@ S1: passed <!-- rerun -->""")
         _, out = self.run_check(self.write(doc, "ROADMAP.md"), "--repo", repo)
         self.assertEqual(self.warns(out, "handoff:"), [])
 
+    def test_create_plan_of_a_phase_that_runs_together_is_next(self):
+        repo, _ = self.git_repo()
+        doc = ROADMAP.replace(
+            "1. **Owner:** run `/implement plans/p.md`.",
+            "1. **Owner:** run `/implement plans/p.md`.\n2. Beside it, `/create-plan plans/explore-x.md Phase 2 only`.",
+        )
+        a = doc.index("## Phase status")
+        z = doc.index("\n## ", a + 1)
+        for cell, want in (("1", 1), ("none; after 1", 0)):
+            table = ("## Phase status\n\n| Phase | Status | Runs with | Plan |\n|---|---|---|---|\n"
+                     f"| 1 A | Planned | 2 | — |\n| 2 B | Not started | {cell} | — |\n")
+            _, out = self.run_check(self.write(doc[:a] + table + doc[z:], "ROADMAP.md"), "--repo", repo)
+            self.assertEqual(len(self.warns(out, "handoff:")), want, cell)
+
     def test_full_length_head_passes(self):
         repo, _ = self.git_repo()
         full = subprocess.run(["git", "-C", repo, "rev-parse", "HEAD"],
@@ -524,6 +538,82 @@ S1: passed <!-- rerun -->""")
     def test_selfclose_clean_audit_without_fixes_passes(self):
         self.assertEqual(self.check_selfclose(None, fixes="None.\n"), (0, ""))
         self.assertEqual(self.check_selfclose(None, fixes=None), (0, ""))
+
+    def test_selfclose_acceptance_must_be_affirmative(self):
+        for result, code in (("Accepted open by owner 2026-11-20", 0),
+                             ("Accepted open by owner 2026-11-20 (rare case only)", 0),
+                             ("Not accepted open by owner 2026-11-20", 1),
+                             ("Not accepted open by owner 2026-11-20 · Open", 1),
+                             ("Accepted open by owner 2026-11-20 · Open", 1),
+                             ("Accepted open by owner 2026-11-20 · FIXED", 1)):
+            with self.subTest(result=result):
+                left = self.leftover(fixed="none", verified="none", result=result)
+                self.assertEqual(self.check_selfclose(self.recheck(leftovers=left))[0], code)
+
+    def test_selfclose_filed_as_checker_needs_the_checker_class(self):
+        filed = [f"2 · PARTIAL · Fixed by: {self.FIXER} · Verified by: none · Filed as checker 2026-12-22"]
+        def msg(*verdicts):
+            return self.check_selfclose(self.recheck(verdicts=verdicts, leftovers=filed))
+        self.assertEqual(msg("1 · FIXED · product", "2 · PARTIAL · checker"), (0, ""))
+        for bad in (("2 · PARTIAL · product",), ("2 · PARTIAL",), ("2 · PARTIAL · product · checker",),
+                    ("2 · PARTIAL · checker", "2 · PARTIAL · product")):
+            code, text = msg("1 · FIXED · product", *bad)
+            self.assertEqual(code, 1, bad)
+            self.assertIn("does not have the class checker", text)
+        filed[0] = filed[0].replace("Filed as checker 2026-12-22", "Not filed as checker 2026-12-22 · Open")
+        self.assertEqual(msg("2 · PARTIAL · checker")[0], 1)
+
+    def ignored_repo(self):
+        subprocess.run(["git", "init", "-q", self.dir], check=True)
+        self.write("runs/\n", name=".gitignore")
+        self.write("x", name="lost.md", sub="work/runs")
+        self.write("x", name="two words.md", sub="work/runs")
+        self.write("x", name="kept.md", sub="work/audits")
+        # tracked although a rule ignores its folder: Git delivers it, so it is not lost
+        self.write("x", name="tracked.md", sub="work/runs")
+        subprocess.run(["git", "-C", self.dir, "add", "-f", "work/audits/kept.md", "work/runs/tracked.md"],
+                       check=True)
+
+    def check_ignored(self, line, sub="work/plans", cloud=False):
+        path = self.write(line + "\n", sub=sub)
+        env = {k: v for k, v in os.environ.items() if k != "CLAUDE_CODE_REMOTE"}
+        if cloud:
+            env["CLAUDE_CODE_REMOTE"] = "true"
+        r = subprocess.run([sys.executable, SCRIPT, path], capture_output=True, text=True, env=env)
+        out = json.loads(r.stdout)
+        hits = lambda key: [x for x in out[key] if x.startswith("ignored:")]
+        return len(hits("errors")), len(hits("warnings"))
+
+    def test_ignored_citations_are_flagged_by_host(self):
+        self.ignored_repo()
+        cases = [  # line, doc folder, cloud, (errors, warnings)
+            ("see `runs/lost.md`", "work/plans", False, (0, 1)),
+            ("see `../runs/lost.md`", "work/plans", False, (0, 1)),
+            ("see `runs/lost.md`", "work", False, (0, 1)),
+            ("see `runs/lost.md`\nand `../work/runs/lost.md`", "work", False, (0, 1)),  # one per doc
+            ("see `runs/lost.md` (local only)", "work/plans", False, (0, 0)),
+            ("see `runs/lost.md` (local only)", "work/plans", True, (1, 0)),
+            ("see `runs/lost.md`\nsee `runs/lost.md` (local only)", "work", False, (0, 0)),
+            ("made `runs/lost.md` (created by Step 6)", "work", True, (1, 0)),
+            ("see `runs/two words.md`", "work", True, (1, 0)),
+            ("see `runs/tracked.md`", "work", True, (0, 0)),
+            ("see `audits/kept.md`", "work/plans", False, (0, 0)),
+            ("see `audits/kept.md`", "work/plans", True, (0, 0)),
+            ("see `runs/gone.md`", "work/plans", True, (0, 0)),  # missing: the path check's job
+        ]
+        for line, sub, cloud, want in cases:
+            with self.subTest(line=line, cloud=cloud):
+                self.assertEqual(self.check_ignored(line, sub, cloud), want)
+
+    def test_missing_parent_paths_only_count_for_stage_folders(self):
+        path = self.write("the repo's `../shared/kit.js` and our `../runs/gone.md`\n", sub="work/plans")
+        hits = self.warns(self.run_check(path)[1], "path:")
+        self.assertEqual(len(hits), 1)
+        self.assertIn("../runs/gone.md", hits[0])
+
+    def test_ignored_check_is_silent_outside_a_git_tree(self):
+        self.write("x", name="lost.md", sub="work/runs")
+        self.assertEqual(self.check_ignored("see `runs/lost.md`", cloud=True), (0, 0))
 
     def test_selfclose_no_fixes_marker_is_the_whole_section(self):
         for marker in ("None.", "_None._", "**None**", "N/A", "No fixes needed."):

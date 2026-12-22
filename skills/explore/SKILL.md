@@ -159,8 +159,16 @@ Keep it short enough to check at a glance. Mark every claim as **evidence** or *
    - **Later:** the full vision.
 4. Separate core (must have) from extras (can wait).
 5. **Roadmap.** Whenever the build needs 2 or more phases that each need their own plan, ask in this same review: create a roadmap with the `roadmap` skill (Recommended) / keep one plan. Raise it yourself every time it applies; never wait for the owner to mention it.
+6. **Parallel check** (2 or more phases). For each pair of phases, answer four questions:
+   - Does one need the other's result?
+   - Do they edit the same files or folder? Different folders of one repo count as separate when each phase works in its own Git worktree.
+   - Do they share something only one can use at a time: an installed app, a live site, a review window, a test database, merges to one branch? Sharing that only needs taking turns does not block; name it and say who goes first.
+   - Is there usage left for both at once?
 
-**STOP** and present the breakdown for review.
+   Pairs with no blocker run together; for the rest, say which phase waits and for what. Write the pairs, the waves, the files each phase owns and what is shared one at a time under `## Parallel work`.
+7. **Where the next steps run** (every scope, one phase included). Look at the work ahead (planning, design, research, building, auditing) and recommend how to run it most efficiently: this one session, or separate parallel threads or sessions. For each thread say what it does, where it runs (this machine, a local Claude Project thread, or a cloud thread for research and small pull requests) and its paste line. Another machine or the cloud reads the doc only once it is published ([gate](../handoff/references/cold-start-gate.md) step 8): when publishing is deferred here, say that the thread waits for it. Say in one line what parallel saves and what it costs (shared usage limits, extra merges). Recommend one session when nothing truly runs apart. The user chooses in this same review; never start the threads yourself.
+
+**STOP** and present the breakdown for review, with the parallel check and the recommendation in it.
 
 ---
 
@@ -192,7 +200,7 @@ Keep it short enough to check at a glance. Mark every claim as **evidence** or *
 - **Goal and where this sits:** {the broader goal; initiative and phase if any}
 - **Verified YYYY-MM-DD HH:MM:** {repo, branch, HEAD SHA, or "not a git repo"}
 - **Read first:** {paths and why; "this doc only" when it carries everything}
-- **Next:** {the `/create-plan` command; never `/implement`, since an explore doc is not a plan}
+- **Next:** {the `/create-plan` command, or one per phase of the first wave when phases run together; never `/implement`, since an explore doc is not a plan}
 - No `/handoff` needed. cold-start pass {YYYY-MM-DD}
 
 ---
@@ -233,6 +241,10 @@ Keep it short enough to check at a glance. Mark every claim as **evidence** or *
 ### Out of Scope
 {What this explicitly does NOT include, yet}
 
+## Parallel work
+
+{Stage 4's check: a table of phase pairs (same files? needs the other's result? verdict), the waves, the files each phase owns, what is shared one at a time, and where each next step runs. One phase: only where the next steps run}
+
 ## Technical Considerations
 
 {APIs, credentials, external services, data changes, scheduling, cost estimates}
@@ -270,11 +282,11 @@ Keep it short enough to check at a glance. Mark every claim as **evidence** or *
 
 3. **Run the cold-start gate** (`~/.agents/skills/handoff/references/cold-start-gate.md`) on the doc as the last write, including its "When create-plan is next" section, so a new session can start create-plan from the paste line alone.
 
-4. **Roadmap chosen in Stage 4?** Create it now, in this same turn: keep the explore doc in its work folder (without a workcycle root, move it to `<handoffs-root>/roadmap-<slug>/plans/`) and run the `roadmap` skill's Create from it. The owner's Stage 4 answer is the approval Create asks for, so do not ask again, and never hand the owner a `/roadmap` command to paste. Take the recommended `/end` milestones and the slug unless the owner said otherwise, and say which you took. The explore doc's Next line then names only `/create-plan <doc> Phase 1 only`.
+4. **Roadmap chosen in Stage 4?** Create it now, in this same turn: keep the explore doc in its work folder (without a workcycle root, move it to `<handoffs-root>/roadmap-<slug>/plans/`) and run the `roadmap` skill's Create from it. The owner's Stage 4 answer is the approval Create asks for, so do not ask again, and never hand the owner a `/roadmap` command to paste. Take the recommended `/end` milestones and the slug unless the owner said otherwise, and say which you took. The explore doc's Next line then names `/create-plan <doc> Phase N only` for each phase of the first wave (only Phase 1 when nothing runs beside it).
 
 5. Report the file path and recommend `/create-plan`, feeding this explore doc as context. That is the only next step: explore never recommends `/implement`, however well-defined the idea, because an explore doc is not a plan and implementing from it skips the plan the owner approves.
 
-6. **Ready-to-paste prompt.** End with the exact next prompt in a code block, **trimmed to what the doc does not already say**:
+6. **Ready-to-paste prompt.** End with the exact next prompt in a code block (one block per thread when the user chose to run phases in parallel), **trimmed to what the doc does not already say**:
    - Always: the command and the explore doc path, plus the output plan path if it matters.
    - Only if needed: which components or phases are in this round (when the doc lists more), decisions made after the doc was written, and any gate the user wants that the doc doesn't define.
    - A last line `implement using <model-id> <effort> <chillin|vibin|tweakin>` for the user to fill in, or the roster they already named, verbatim. Never pre-fill a tier: a filled value counts as the user naming it. It is the roster create-plan records in Orchestration, not a go to implement.

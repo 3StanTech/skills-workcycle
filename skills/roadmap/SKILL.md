@@ -62,7 +62,7 @@ Only the chained Update then Status runs two modes in one invocation. Create and
 1. **Read the sources once:** the explore doc, any approved mock or design, the first plan if one exists, and the newest handoff for this work.
 2. **Ask one decision-point round** for anything the sources do not settle: the `/end` milestones (when agents should *suggest* a fold; recommend after the middle phase and after the final phase), the slug, and any locked decision that is still ambiguous.
 3. **Create the folder**, the roadmap's work folder (reuse the explore doc's work folder when it has one; `handoff` skill → Paths), with `ROADMAP.md`. Put the initiative's explore doc and phase plans in `plans/` there, implement run records in `runs/`, and mid-task handoffs in `handoffs/`. Owner-only secret files go in the secret folder (`handoff` §2 step 2), never beside the docs: a workcycle root may be a pushed repo.
-4. **Fill the template, distilling instead of copying.** Copy only what defines the goal: vision, definition of done, users, phase order, must-have / can-wait, out of scope, and locked UX decisions as one line each. For everything else, write the path to the source and say which section to open when.
+4. **Fill the template, distilling instead of copying.** Copy only what defines the goal: vision, definition of done, users, phase order, must-have / can-wait, out of scope, and locked UX decisions as one line each. For everything else, write the path to the source and say which section to open when. Fill the "Runs with" column, the phase order and the file-ownership decision from the explore doc's `## Parallel work`; when it has none, run explore's Stage 4 parallel check now. Resume here names one paste line per phase of the first wave.
 5. **Point to it from `master.md`.** Add one line under `## Active roadmaps` (create the section if missing): `- <Initiative> (Active, Phase <N>): <path to ROADMAP.md>`. This is the only `master.md` edit this skill makes; everything else waits for `/end`.
 6. **Supersede the handoffs.** Add this first line to every older handoff for this work: `> **Superseded for resuming:** read <path to ROADMAP.md> first. Kept as history.`
 7. **Check it:** step 5, items 7–8.
@@ -70,6 +70,8 @@ Only the chained Update then Status runs two modes in one invocation. Create and
 ## 4. Resume (session start)
 
 The roadmap is the whole reading budget. That is how this skill saves tokens.
+
+**Phases running together:** steps 1, 4 and 6 act only on the phase you were given (none: ask). A sibling's interrupted stop or drift gets one agenda line, never a fix.
 
 1. **Read `ROADMAP.md` fully.** It is capped at 16 KB. Then read the `Interrupted` block, if any, of the doc Resume here points to and of any `In-flight handoff:`, and run its `Unverified (urgent stop)` steps before anything else (`handoff` §4).
 2. **Do not open** older handoffs, `CHANGELOG.md`, closed plans, run logs or old transcripts unless Resume here or the current task points at one. Open a source doc (explore, mock) only at the section the current phase touches.
@@ -79,6 +81,8 @@ The roadmap is the whole reading budget. That is how this skill saves tokens.
 6. **Open with a short agenda:** at most six state lines (the current phase and its status, one line per drift fixed, one per due reminder, including due lines in `master.md` `## Reminders`), then a decision-point menu of 3 concrete next actions from Resume here, saying who acts and which approval each needs.
 
 ## 5. Update (end of a work chunk)
+
+**Phases running together: these rules win over the steps below.** Besides shared lines (`Last updated`, decisions, follow-ups, log), each thread edits only its own phase row, phase notes, Resume here action (steps 1 and 8 mean that action) and `In-flight handoff:` line (one per phase, ending `(Phase N)`). On a sibling's text, steps 6 and 7 only report. It re-reads the file right before writing and takes the next free decision ID at that moment. Threads in separate clones (a cloud thread, a second machine) first pull the workcycle root with `git pull --ff-only`, then write and publish at once; if a sibling's push came first, save the file's whole local diff, take the remote file and reapply every unpublished line, a sibling's in your folder included. The thread that closes the last phase a waiting phase depends on writes that phase's readiness notes and its Resume here action; an earlier one only says what it still waits for.
 
 Run this whenever a chunk of work ends, and always before the session ends. Do not wait for the owner to ask.
 

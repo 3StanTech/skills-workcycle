@@ -16,7 +16,10 @@ a new session on any host starts the next stage from its paste line alone.
    confirmed restatement is on disk verbatim (`restatement.md` beside a mocks README; the
    "Confirmed restatement" section of an explore doc), not a paraphrase.
 3. **Scratchpad sweep.** Artifacts the next stage needs move beside the doc (its folder or
-   `runs/`). No session-scratchpad, `/tmp` or `/private/tmp` path stays in the doc.
+   `runs/`). No session-scratchpad, `/tmp` or `/private/tmp` path stays in the doc. When Git
+   ignores that folder (a workcycle root often ignores `runs/`), another host never gets the file:
+   put the facts it needs in the doc or a tracked folder, or mark the line `(local only)`. The
+   checker warns (`ignored:`); in a cloud session it is an error, since the file dies with the VM.
 4. **Paths** are absolute (or anchored to the doc's folder) and either exist or are marked
    "(created by Step N)".
 5. **Next-stage probes only**, read-only, each result dated in the doc:
@@ -68,7 +71,7 @@ refresh in the same step **every doc that names that create-plan**: the explore 
 the roadmap's Resume here and Environments, and the closing plan's Start here.
 
 - **Next:** the exact paste line; for a roadmap phase,
-  `/create-plan <explore doc absolute path> Phase N only`.
+  `/create-plan <explore doc absolute path> Phase N only`, one per phase when phases run together.
 - **Verified:** the current time and the HEAD of each repo, read from git now, not copied.
 - **Read first:** the current decision range (e.g. D1–D26) and the next phase's readiness section.
 - **Line references** (`file:NN`): re-check each against the file; fix or remove it.

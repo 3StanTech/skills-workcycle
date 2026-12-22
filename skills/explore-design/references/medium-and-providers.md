@@ -66,7 +66,7 @@ family after a failure.
 | Route | Status | Notes |
 |---|---|---|
 | Codex (GPT) via `run-codex.sh` | Proven 2026-09-29 (`gpt-6-sol` medium, 10 images, ~45 s each) | Lane B; output lands in `~/.codex/generated_images/<thread-id>/`; resume the same thread for more images |
-| Grok `image_gen` via `run-grok.sh` | Proven 2026-07-31 (Beholden) | See `headless/references/engine-grok.md` |
+| Grok `image_gen` via `run-grok.sh` | Proven 2026-07-31 | See `headless/references/engine-grok.md` |
 | Figma Weave (`weave_find_model` / `weave_run_model`) | Available in Claude sessions with the Figma connector | Runs named models (e.g. nano banana) without a headless worker; spends Weave credits; quote the cost and get approval before every run |
 
 Image-batch discipline: generate one probe image first and preview it before the batch; keep

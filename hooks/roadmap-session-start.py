@@ -282,7 +282,9 @@ def build(cwd):
     stops = urgent_stops(roots)
     if stops:
         parts.append("URGENT STOP (handoff skill §4): resume from " + ", ".join(stops)
-                     + " first; run its Unverified (urgent stop) steps before anything else.")
+                     + " first; run its Unverified (urgent stop) steps before anything else."
+                     " If this session was given another phase of a roadmap whose phases run"
+                     " together, leave the stop to that phase's thread and say so in one line.")
     roadmaps = active_roadmaps(master_dir, roots, "*" if config[0] else "roadmap-*")
     for p in roadmaps:
         text = read(p)

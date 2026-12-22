@@ -239,7 +239,7 @@ For an explicit exemption use “Exempt reason by source” with actual reason a
 
 | Wave | Task (step #) | Task type | Model ID | Effort | Speed | Route | Source | Lane | Owned files | Depends on | Allowed checks | Smoke test | Fallback | Escalation | Delegation budget | Reviewer |
 | ---- | ------------- | --------- | -------- | ------ | ----- | ----- | ------ | ---- | ----------- | ---------- | -------------- | ---------- | -------- | ---------- | ------------- | -------- |
-| 1 | Step 1 | <mechanical/standard/hard/review/network> | <e.g. claude-sonnet-5-5> | <high> | standard | <subagent / native:codex / headless:claude / headless:codex / headless:grok> | <named/roster> | <A/B/C> | <paths> | — | <headless:claude lane B: permission rules passed as `--allow-tools`, e.g. `Bash(npx vitest run:*)`; otherwise —> | <command, or none> | <tier/route, or none> | ask owner | <combined agents and subagents, or one-line reason for fewer than the stance default> | See Reviewer above |
+| 1 | Step 1 | <mechanical/standard/hard/review/network> | <e.g. claude-sonnet-5-6> | <high> | standard | <subagent / native:codex / headless:claude / headless:codex / headless:grok> | <named/roster> | <A/B/C> | <paths> | — | <headless:claude lane B: permission rules passed as `--allow-tools`, e.g. `Bash(npx vitest run:*)`; otherwise —> | <command, or none> | <tier/route, or none> | ask owner | <combined agents and subagents, or one-line reason for fewer than the stance default> | See Reviewer above |
 
 **Readiness** (checked at plan time; fix or ask before marking the plan Ready):
 - [ ] `python3 ~/.agents/skills/stance/scripts/route.py validate` exits 0 (catalogs parse; every family in `families.json` is known)
