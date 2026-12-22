@@ -10,7 +10,7 @@ a new session on any host starts the next stage from its paste line alone.
    - **Read first:** each path with its reason ("this doc only" when it carries everything);
    - **Next:** the exact paste command in backticks (`/create-plan <path>`, `/implement <path>`,
      `/work-audit fix <path>`);
-   - the line "No `/handoff` needed".
+   - the line "No `/handoff` needed" (older docs say "No `/prime` or `/handoff` needed"; both pass).
 2. **Decisions made in chat** during or after the stage are copied into the doc (Discovery Notes,
    Design Decisions or Locked decisions), dated. A decision left only in chat is lost. The
    confirmed restatement is on disk verbatim (`restatement.md` beside a mocks README; the

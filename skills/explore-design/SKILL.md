@@ -19,7 +19,7 @@ Shape a visual idea with the owner, show it as mocks, refine the chosen one in L
 
 The same four aims as [explore](../explore/SKILL.md) (the goal, the problem, the finish line, the direction), plus a fifth: **an approved mock** that `/implement` can apply instead of redesigning. Explore-design succeeds when the owner picks a mock in Lavish and create-plan can start from the doc without asking discovery questions again.
 
-**Decision points:** ask with the host's question tool, 2 to 4 options, the recommended one first (never on a model tier); without one, print a numbered list. Wait for the answer; never proceed on an assumption. Explain before re-asking when an answer signals uncertainty (a short side-by-side table, then a recommendation), and treat free text inside an answer as the real answer.
+**Decision points:** ask with the host's question tool, 2 to 4 options, the recommended one first (never on a model tier); without one, print a numbered list. Wait for the answer; never proceed on an assumption. Explain before re-asking when an answer signals uncertainty: a short side-by-side table (what each option is like in practice, its cost, when it is right), a recommendation with the reason, then ask again. Free text inside an answer is the real answer even against the options: act on it, clarification requests included.
 
 **Tone:** friendly, plain English, one decision at a time. Interactive only: never run the stages autonomously unless the request says "no questions" or "just plan it".
 
