@@ -704,7 +704,10 @@ def main():
             for f in left:
                 line = " · ".join(f)
                 label = line[:60]
-                if re.search(r"(?i)accepted open by owner\s+20\d\d-\d\d-\d\d", line):
+                # a field of its own, notes allowed after the date; "Not accepted …" is not one
+                if norm(f[-1]) != "open" and any(
+                    re.match(r"accepted open by owner 20\d\d-\d\d-\d\d\b", norm(x)) for x in f
+                ):
                     continue
                 if re.fullmatch(r"filed as checker 20\d\d-\d\d-\d\d", norm(f[-1])):
                     if not all(classes.get(norm(f[0]), [False])):

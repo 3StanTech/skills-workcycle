@@ -539,6 +539,16 @@ S1: passed <!-- rerun -->""")
         self.assertEqual(self.check_selfclose(None, fixes="None.\n"), (0, ""))
         self.assertEqual(self.check_selfclose(None, fixes=None), (0, ""))
 
+    def test_selfclose_acceptance_must_be_affirmative(self):
+        for result, code in (("Accepted open by owner 2026-11-20", 0),
+                             ("Accepted open by owner 2026-11-20 (rare case only)", 0),
+                             ("Not accepted open by owner 2026-11-20", 1),
+                             ("Not accepted open by owner 2026-11-20 · Open", 1),
+                             ("Accepted open by owner 2026-11-20 · Open", 1)):
+            with self.subTest(result=result):
+                left = self.leftover(fixed="none", verified="none", result=result)
+                self.assertEqual(self.check_selfclose(self.recheck(leftovers=left))[0], code)
+
     def test_selfclose_filed_as_checker_needs_the_checker_class(self):
         filed = [f"2 · PARTIAL · Fixed by: {self.FIXER} · Verified by: none · Filed as checker 2026-12-22"]
         def msg(*verdicts):
