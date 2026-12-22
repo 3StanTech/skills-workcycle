@@ -48,11 +48,13 @@ The same line goes in a work-audit findings file's Checks section ([work-audit �
 
 | Surface | How | Artifact |
 |---|---|---|
-| Web UI (Claude Code) | The built-in browser (`preview_start` / `navigate`, click and type through the flow) at phone (390) and desktop (1366–1440) width; for a page visitors see, also the [window check](../../explore-design/references/coded-mocks.md#window-check) | Screenshot set of the key states, named by step |
+| Web UI (Claude Code) | The built-in browser (`preview_start` / `navigate`, click and type through the flow) at phone (390) and desktop (1366–1440) width | Screenshot set of the key states, named by step |
 | Web UI (Codex, Grok) | Playwright (`npx playwright`) or the `chrome-devtools` MCP | Playwright trace or video, or a screenshot set |
 | CLI or script | The real command with real arguments | The command and its output |
 | API or backend | `curl` or a small script against a test database or branch, never production | A script with definite pass/fail output |
 | Data change | A query before and after on a test branch | Both query results |
+
+For a page visitors see, on any host, also run the [window check](../../explore-design/references/coded-mocks.md#window-check).
 
 Save artifacts outside every product repo (the session scratchpad, or the work folder's `runs/`; without a workcycle root, the project's `<handoffs-root>`; [paths](../../handoff/references/paths.md)), unless the plan keeps a Playwright spec in the project's existing test directory. Creating databases, branches or preview deploys for testing needs the owner's permission per plan or phase.
 

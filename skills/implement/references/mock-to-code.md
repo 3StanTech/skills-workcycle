@@ -56,5 +56,6 @@ The plan links the approved decisions relevant to the change (gate-log rows, the
 
 ## 4. Verify
 
-Render at the agreed viewports next to the reference; compare section by section; list
+Render at the agreed viewports next to the reference, and run the
+[window check](../../explore-design/references/coded-mocks.md#window-check) on a page visitors see; compare section by section; list
 any deviation and why. A technical fix never triggers a new image set.

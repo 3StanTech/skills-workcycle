@@ -46,7 +46,8 @@ requests that never went through explore are unaffected.
    - **A named stance:** use it.
 
    Neither in the request nor in the plan: Vibin, and announce “No stance was specified, so I’ll
-   use Vibin.”
+   use Vibin.” A request that names only another implementer keeps the plan's stance, but ends a
+   plan's Chillin or solo limit: then Vibin, with the same announcement.
 
    A stance does not select or launch a model. Record any named implementer; with none named and
    delegation not otherwise authorized, this session may build, whatever the stance.

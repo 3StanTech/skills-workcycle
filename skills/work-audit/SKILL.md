@@ -142,7 +142,7 @@ Deduplicate, discard false positives, confirm or correct each score, then sort:
 | Unambiguous, 5+, product or checker | the fix pass |
 | Destructive or ambiguous | a question to the owner; a fix that depends on it waits |
 | Under 5 | `## Filed, not fixed` |
-| Pre-existing, any score (a non-security checker item another fix depends on aside) | filed, marked `Pre-existing`; the owner chooses in Phase 7 |
+| Pre-existing, any score (a non-security checker item another fix depends on aside) | filed, marked `Pre-existing`; the owner chooses among the product ones in Phase 7 |
 | Pre-existing **security** | an owner question now: chosen, it joins this fix pass (in `report` mode, `## Fix queue`) and its line reads `Fix requested by owner YYYY-MM-DD`; declined, `Accepted by owner YYYY-MM-DD`; under "no questions" it stays `Filed`, listed first in the report and in `## Open items` |
 
 A filed finding whose fix another finding depends on is fixed with it, and the report says why. When that filed finding is a pre-existing product or security one, both wait for the owner's answer to it: chosen, they run Phases 5–6 together; not chosen (declined, or "no questions"), the dependent goes to `## Open items` as blocked by it, and the report says so.
