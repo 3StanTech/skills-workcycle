@@ -58,6 +58,10 @@ Finds the drift that makes a doc lie to the next session:
             owner with a date, or ends "Filed as checker <date>" for an id whose
             verdict lines all have the class checker (the field after the verdict). Prose is never read. Always an error; files dated
             before SELFCLOSE_FROM and those in SELFCLOSE_EXEMPT are skipped
+  unproven  a Closed findings file (dated UNPROVEN_FROM or later) whose
+            '## Unproven' section has a list line that does not end with its
+            outcome after a '·': 'holds …' or 'accepted by owner <date>'. A
+            missing section, or "none", passes
   restatement a mocks README with a line naming the restatement followed, in
             the same cell or the next, by an affirmative decision (Matches,
             Confirmed, Approved, Agreed, Yes; the label "Stage 1 restatement
@@ -144,6 +148,8 @@ SHA = re.compile(r"^[0-9a-f]{7,12}$")
 # selfclose: findings files dated before the rule, plus two archived same-day files
 # that predate it and were later verified by their auditor, are history.
 SELFCLOSE_FROM = "2026-11-15"
+# unproven: the outcome field was introduced on this date
+UNPROVEN_FROM = "2026-12-23"
 SELFCLOSE_EXEMPT = {
     "2026-11-14-design-motion-phase-1.md",
     "2026-11-15-design-motion-phase-2.md",
@@ -739,6 +745,27 @@ def main():
                         f"selfclose: leftover '{label}' is not FIXED or accepted open by the"
                         " owner, so the audit cannot be Closed"
                     )
+
+        # every requirement nobody had shown working needs its outcome from the last look
+        if not fdate or fdate.group(1) >= UNPROVEN_FROM:
+            for text in (p for h, p in parts if re.match(r"unproven\b", h)):
+                items = []
+                for l in text:
+                    if re.match(r"\s*(?:[-*+]|\d+[.)])\s+\S", l):
+                        items.append(re.sub(r"^\s*(?:[-*+]|\d+[.)])\s+", "", l).strip())
+                    elif items and l[:1].isspace() and l.strip():
+                        items[-1] += " " + l.strip()  # a wrapped line
+                for item in items:
+                    outcome = re.sub(r"[*_`]", "", item.split("·")[-1]).strip().lower()
+                    if re.fullmatch(r"(none|n/a)\.?", outcome) and "·" not in item:
+                        continue
+                    if "·" not in item or not re.match(
+                        r"holds\b|accepted by owner 20\d\d-\d\d-\d\d\b", outcome
+                    ):
+                        errors.append(
+                            f"unproven: '{item[:60]}' has no outcome (end the line with"
+                            " '· holds' or '· accepted by owner <date>')"
+                        )
 
     # a confirmed restatement must survive the session that confirmed it
     if kind == "mocks" and any(RESTATED.search(l) for l in lines):

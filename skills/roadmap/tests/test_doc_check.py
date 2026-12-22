@@ -563,6 +563,24 @@ S1: passed <!-- rerun -->""")
         filed[0] = filed[0].replace("Filed as checker 2026-12-22", "Not filed as checker 2026-12-22 · Open")
         self.assertEqual(msg("2 · PARTIAL · checker")[0], 1)
 
+    def test_closed_findings_need_an_outcome_for_each_unproven_line(self):
+        def errors(section, name="2026-12-23-widget.md", status="Closed"):
+            doc = FINDINGS.format(start=start()).replace("Status: Open", f"Status: {status}") + section
+            _, out = self.run_check(self.write(doc, name=name, sub="audits"), "--kind", "findings")
+            return [e for e in out["errors"] if e.startswith("unproven:")]
+
+        head = "\n## Unproven\n\n"
+        for ok in ("", head + "none\n", head + "- None.\n",
+                   head + "- A3 still modes · no browser proof · holds (seen in Chrome)\n",
+                   head + "1. A3 · no proof\n   in a browser · **holds**\n",
+                   head + "- A3 · no proof · accepted by owner 2026-12-23\n"):
+            self.assertEqual(errors(ok), [], ok)
+        for bad in ("- A3 still modes · no browser proof\n", "- A3 still modes\n",
+                    "* A3 · no proof · broken\n", "  - A3 · no proof · not accepted by owner 2026-12-23\n"):
+            self.assertEqual(len(errors(head + bad)), 1, bad)
+        self.assertEqual(errors(head + "- A3 · no proof\n", status="Open"), [])
+        self.assertEqual(errors(head + "- A3 · no proof\n", name="2026-12-22-widget.md"), [])
+
     def ignored_repo(self):
         subprocess.run(["git", "init", "-q", self.dir], check=True)
         self.write("runs/\n", name=".gitignore")
