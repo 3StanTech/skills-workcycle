@@ -82,7 +82,7 @@ The roadmap is the whole reading budget. That is how this skill saves tokens.
 
 ## 5. Update (end of a work chunk)
 
-**Phases running together: these rules win over the steps below.** Besides shared lines (`Last updated`, decisions, follow-ups, log), each thread edits only its own phase row, phase notes, Resume here action (steps 1 and 8 mean that action) and `In-flight handoff:` line (one per phase, ending `(Phase N)`). On a sibling's text, steps 6 and 7 only report. It re-reads the file right before writing and takes the next free decision ID at that moment. The thread that closes the last phase a waiting phase depends on writes that phase's readiness notes and its Resume here action; an earlier one only says what it still waits for.
+**Phases running together: these rules win over the steps below.** Besides shared lines (`Last updated`, decisions, follow-ups, log), each thread edits only its own phase row, phase notes, Resume here action (steps 1 and 8 mean that action) and `In-flight handoff:` line (one per phase, ending `(Phase N)`). On a sibling's text, steps 6 and 7 only report. It re-reads the file right before writing and takes the next free decision ID at that moment. Threads in separate clones (a cloud thread, a second machine) first pull the workcycle root with `git pull --ff-only`, then write and publish at once; if a sibling's push came first, set your own lines aside, take the remote file and reapply only those lines. The thread that closes the last phase a waiting phase depends on writes that phase's readiness notes and its Resume here action; an earlier one only says what it still waits for.
 
 Run this whenever a chunk of work ends, and always before the session ends. Do not wait for the owner to ask.
 
