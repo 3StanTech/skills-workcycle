@@ -31,11 +31,12 @@ Lavish runs every page at an opaque origin (the sandbox table and the causes: [l
 
 The pre-flight, in order, before any "ready" message:
 
-1. For a viewer or a docked mock: `node tools/sandbox-prep.mjs --check` and `node tools/sandbox-e2e.mjs` exit 0. A page with no viewer or mock contract (a decision page on the `input` playbook) skips this step and goes straight to 2.
-2. Open the page in Lavish and start the poll. Lavish opens the owner's browser itself, and that window runs its layout check a few seconds after the load.
-3. Run `node tools/lavish-warnings.mjs <file>`: Lavish's own layout findings for that page (it checks five rules at a 1080px desktop window). Lavish records a pass only when the findings change and keeps no "page ready" record, so a clean page cannot be confirmed: the tool exits 3 ("no findings recorded, unconfirmed") once the load has started and the wait runs out.
-4. Fix every open finding it prints (exit 1) and repeat 3, at most three passes; then tell the owner what remains.
-5. Only then send the one-line "open and ready" message. Exit 3 is reported in it as "no layout findings recorded (Lavish cannot confirm a clean pass)"; exit 2 (the page never loaded, or Lavish recorded a load failure) as "layout not pre-checked". Neither is skipped silently.
+1. The [window check](coded-mocks.md#window-check) and [first visit](coded-mocks.md#first-visit) are done for each mock (not for `compare.html`).
+2. For a viewer or a docked mock: `node tools/sandbox-prep.mjs --check` and `node tools/sandbox-e2e.mjs` exit 0. A page with no viewer or mock contract (a decision page on the `input` playbook) skips this step and goes straight to 3.
+3. Open the page in Lavish and start the poll. Lavish opens the owner's browser itself, and that window runs its layout check a few seconds after the load.
+4. Run `node tools/lavish-warnings.mjs <file>`: Lavish's own layout findings for that page (it checks five rules at a 1080px desktop window). Lavish records a pass only when the findings change and keeps no "page ready" record, so a clean page cannot be confirmed: the tool exits 3 ("no findings recorded, unconfirmed") once the load has started and the wait runs out.
+5. Fix every open finding it prints (exit 1) and repeat 4, at most three passes; then tell the owner what remains.
+6. Only then send the one-line "open and ready" message. Exit 3 is reported in it as "no layout findings recorded (Lavish cannot confirm a clean pass)"; exit 2 (the page never loaded, or Lavish recorded a load failure) as "layout not pre-checked". Neither is skipped silently.
 
 After the ready message the inbox rule returns: fix only what the owner queues.
 
@@ -58,9 +59,10 @@ Never use `nohup`, `&`, `disown` or a detached terminal. If the poll returns `br
 
 ## Apply feedback
 
-- Each annotation lands on a real element: apply it as a **targeted edit to that element**. Never regenerate the page.
+- **List first.** Number every note in chat: the element, the change, and the reading chosen when a note can be read two ways. Then start; wait only when notes conflict with each other or with an approved decision.
+- **Change only what was marked,** as a targeted edit to that element; never regenerate the page. Anything else you notice goes in a "Noticed, not changed" line.
+- **Show before and after** for each note, same window and scroll position, and mark it done, or not done with the reason.
 - **Stuck pick:** when the owner says something feels off but cannot say what, do not guess one fix. Show two to four versions of that one element on a [suggestion board](coded-mocks.md#suggestion-boards), add the owner's picks as an option in the docked sheet, then confirm the pick in the full page before moving on.
-- Re-screenshot only what changed, at phone and desktop width, and show it in chat.
 - Hand the result back with `npx -y lavish-axi@0.1.97 poll <file> --agent-reply "<what changed>"` when more review follows, or `npx -y lavish-axi@0.1.97 reply <file> --agent-reply "<…>"` when it does not.
 - Layout warnings stay in the owner's Layout issues inbox; fix only the ones the owner queues (the [pre-flight](#before-the-owner-sees-it) is the one exception, before the first ready message). Lavish checks layout at a 1080px-wide desktop window and flags controls outside the viewport, which is why the Options sheet must fit 1080×700.
 
@@ -70,7 +72,6 @@ Never use `nohup`, `&`, `disown` or a detached terminal. If the poll returns `br
 - A rebuild that touches more than one file is written in full before any file is replaced (`sandbox-prep.mjs` writes every file to a temp name, then renames them back to back, pages last; otherwise build in a temp folder and rename).
 - Lavish reloads the open window when the opened file changes, and when any file in its folder changes if the page's `<html>` carries `data-lavish-live-reload-root` (the template's pages do, so an edit to a shared script or another mock reloads too). An editor that saves by replacing the file can slip past a single-file watch. After an edit, check that the session's `artifact_revision` rose and a load of it started (`artifact_load` in `~/.lavish-axi/state.json`), and tell the owner to reload **only** when that check says it did not.
 - In a docked mock, a page link opens the linked page without Lavish's annotation and queue tools (Lavish adds them only to the page it opened). Review each page as its own Lavish session; the viewer is the place to move between pages.
-- When the owner's note can be read two ways (a word, or the icon beside it), apply the likelier reading and name the other in the reply.
 - Record each opened file in the README gate log.
 
 ## Finish
