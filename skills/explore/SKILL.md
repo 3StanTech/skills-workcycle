@@ -23,17 +23,17 @@ Explore exists so the user and the agent **share one confirmed picture before an
 3. **The finish line:** what "done" looks like, and what is deliberately out.
 4. **The direction:** the chosen approach, with its trade-offs, costs, and risks known.
 
-Explore succeeds when the user reads the restatement and says "yes, that's it", and when create-plan (or implement) can start from the doc without asking discovery questions again. Every stage serves one of those four. Drop any step that doesn't.
+Explore succeeds when the user reads the restatement and says "yes, that's it", and when create-plan can start from the doc without asking discovery questions again. Every stage serves one of those four. Drop any step that doesn't.
 
-**Decision points:** If an interactive question tool (e.g. `AskUserQuestion`) is available, use it with 2–4 prefilled options, recommended option first and labeled "(Recommended)". Otherwise, print the same options as a numbered list in chat, state the recommended number, and wait for a reply. Never proceed past a decision point on an assumption.
+**Decision points:** ask with the host's question tool, 2 to 4 options, the recommended one first (never on a model tier); without one, print a numbered list. Wait for the answer; never proceed on an assumption.
 
-**Explain before re-asking.** Some answers signal uncertainty: "correct me if I'm wrong", "not sure", "which is better?", or picking several conflicting options. For these, don't just re-ask. Give a short side-by-side table of the options: what each one is like in practice, its cost, and when it is the right choice. Then give a recommendation with the reason, and ask again.
+**Explain before re-asking.** When an answer signals uncertainty ("correct me if I'm wrong", "not sure", "which is better?", or several conflicting options picked), don't just re-ask. Give a short side-by-side table of the options (what each is like in practice, its cost, when it is the right choice), then a recommendation with the reason, and ask again.
 
 **Read free text inside answers.** When the user types their own answer instead of picking an option, treat it as the real answer even if it contradicts the options. Act on what it says, including requests for clarification.
 
 **Input:** The idea or arguments describing the feature, system, capability, or design change to explore.
 
-**Tone:** Friendly and encouraging. Explain concepts in plain English. Celebrate progress. Break complexity down.
+**Tone:** plain English, no unexplained jargon.
 
 Do **not** run all stages autonomously. Present findings at each stage, ask decision-point questions, and wait for responses before proceeding. The only exception is an explicit opt-out in the request ("no questions", "just plan it"). Then compress the stages, write the doc, and list every assumption you made under Discovery Notes.
 
@@ -59,7 +59,7 @@ Do **not** run all stages autonomously. Present findings at each stage, ask deci
    - Who uses this, and when? (The user personally? Their clients' customers? A team? Something automatic?)
    - What does "done" look like?
    - What is explicitly out of scope?
-7. **Restate.** After the answers, write the restatement (format below) and ask whether it matches. Options: "Matches", "Mostly, with corrections", "Off". If it isn't a clean match, revise it and ask again. Do not move to Stage 2 until the user confirms. On confirmation, write the draft explore doc at its final path (`plans/explore-YYYY-MM-DD-<slug>.md`, `**Status:** Draft`) holding the title, Origin, a minimal Start here (Next: `resume from <this doc>`, Stage 2) and `## Confirmed restatement` **verbatim**, with the user's corrections in their words, dated; then run the cold-start gate on it. Stage 5 fills the rest and sets `Status: Explored`.
+7. **Restate.** After the answers, write the restatement ([format](references/doc-format.md#restatement-format)) and ask whether it matches. Options: "Matches", "Mostly, with corrections", "Off". If it isn't a clean match, revise it and ask again. Do not move to Stage 2 until the user confirms. On confirmation, write the draft explore doc at its final path (`plans/explore-YYYY-MM-DD-<slug>.md`, `**Status:** Draft`) holding the title, Origin, a minimal Start here (Next: `resume from <this doc>`, Stage 2) and `## Confirmed restatement` **verbatim**, with the user's corrections in their words, dated; then run the cold-start gate on it. Stage 5 fills the rest and sets `Status: Explored`.
 
 **STOP** and wait at step 6 and at step 7.
 
@@ -72,34 +72,6 @@ When the request carries little context, gather what the workspace already knows
 - The thing itself: open, run, or render it.
 
 Then make the first question **"Which of these is closest to what you're after?"**, with 2–3 concrete readings of the request drawn from the sweep. Follow with "What made you think of this now?" The trigger usually reveals the real problem. A wrong guess the user corrects beats a blank question they have to answer from scratch. Never act on a guess until it has been confirmed.
-
-### Restatement format
-
-```markdown
-## Your goals
-1. <goal in the user's terms; what should be true afterwards>
-2. ...
-
-## The problem you're solving
-<One paragraph from the affected person's point of view: what happens today, what that costs them, why now.>
-
-## Done looks like
-- <observable outcome>
-- Outside check: <what, other than you or me, shows it is right> · Pass: <…> · Fail: <…>
-
-## Not doing
-- <explicit exclusions>
-
-## What I'm assuming
-- <claim> (evidence: <file, measurement or source>) | (guess, to be confirmed)
-
-## Inputs I still need
-- <links, numbers, assets, or owner answers only the user can supply>
-```
-
-The Outside check is [be-ambitious](../be-ambitious/SKILL.md) question 4 for this idea: one line, not a test plan. create-plan turns it into a verification scenario.
-
-Keep it short enough to check at a glance. Mark every claim as **evidence** or **guess**. The guesses are where corrections come from.
 
 **Drift check.** If a later answer changes a goal, the audience, or the finish line, update the restatement, rewrite it in the draft doc, and show what changed. Don't just carry on.
 
@@ -174,141 +146,18 @@ Keep it short enough to check at a glance. Mark every claim as **evidence** or *
 
 ## 5. Output: write the exploration doc
 
-**Goal:** Capture everything in a structured document ready for `create-plan` or `implement`.
+**Goal:** Capture everything in a structured document ready for `create-plan`.
 
-1. Complete the draft doc Stage 1 wrote at:
-
-   `plans/explore-YYYY-MM-DD-<slug>.md`
-
-   (today's date and a short kebab-case slug when Stage 1 was skipped). Keep its "Confirmed restatement" as saved; never rewrite it from memory.
-
-   `plans/` is the work folder's (`handoff` skill → Paths); Stage 1's draft creates the work folder. Never write into a product repo; use the work folder or the session scratchpad, and never commit AI-process artifacts to a product repo.
-
-2. Use this format:
-
-```markdown
-# Explore: {Feature Name}
-
-**Created:** YYYY-MM-DD
-**Status:** Explored
-**Origin:** {One-line description of the original idea}
-
----
-
-## Start here (cold start)
-
-- **Goal and where this sits:** {the broader goal; initiative and phase if any}
-- **Verified YYYY-MM-DD HH:MM:** {repo, branch, HEAD SHA, or "not a git repo"}
-- **Read first:** {paths and why; "this doc only" when it carries everything}
-- **Next:** {the `/create-plan` command, or one per phase of the first wave when phases run together; never `/implement`, since an explore doc is not a plan}
-- No `/handoff` needed. cold-start pass {YYYY-MM-DD}
-
----
-
-## Confirmed restatement
-
-{The restatement the user confirmed, verbatim: goals, problem, done looks like, not doing}
-
-## Vision
-
-{2–3 sentences on what this is and why it matters}
-
-## Proposed Solution
-
-### What It Does
-{Clear description in plain English}
-
-### How It Works
-{Step-by-step user flow or interaction model}
-
-### What It Produces
-{Outputs, artifacts, changes}
-
-## Scope
-
-### Minimum Viable Version
-{Smallest useful version, to build first}
-
-### Full Vision
-{Complete version with all features}
-
-### Components
-
-| Component | Description | Effort | Dependencies |
-|-----------|-------------|--------|--------------|
-| {name}    | {what it does} | S / M / L | {what it needs} |
-
-### Out of Scope
-{What this explicitly does NOT include, yet}
-
-## Parallel work
-
-{Stage 4's check: a table of phase pairs (same files? needs the other's result? verdict), the waves, the files each phase owns, what is shared one at a time, and where each next step runs. One phase: only where the next steps run}
-
-## Technical Considerations
-
-{APIs, credentials, external services, data changes, scheduling, cost estimates}
-
-## Design decisions (explore-design only)
-
-{Directions, chosen medium, approved mock file(s), mocks folder, gate decisions}
-
-## Open questions for the owner
-
-{Unconfirmed content or facts only the user or their client can answer, or "None"}
-
-## Connections
-
-{How this relates to other workspace systems}
-
-## Implementer roster
-
-{Verbatim implementer/tier/stance the user named, or "None named"}
-
-## Next Steps
-
-{Recommended path, plus the ready-to-paste prompt}
-
-## Discovery Notes
-
-{Key decisions, alternatives considered, user preferences, assumptions still standing}
-
-### Decisions made in chat
-
-- {YYYY-MM-DD: each decision the owner made in chat during or after the stages, or "None"}
-```
-
-   With 4+ open decisions or a doc over ~15 KB, also build a decision page (`~/.agents/skills/explore-design/references/decision-page.md`).
-
-3. **Run the cold-start gate** (`~/.agents/skills/handoff/references/cold-start-gate.md`) on the doc as the last write, including its "When create-plan is next" section, so a new session can start create-plan from the paste line alone.
-
-4. **Roadmap chosen in Stage 4?** Create it now, in this same turn: keep the explore doc in its work folder (without a workcycle root, move it to `<handoffs-root>/roadmap-<slug>/plans/`) and run the `roadmap` skill's Create from it. The owner's Stage 4 answer is the approval Create asks for, so do not ask again, and never hand the owner a `/roadmap` command to paste. Take the recommended `/end` milestones and the slug unless the owner said otherwise, and say which you took. The explore doc's Next line then names `/create-plan <doc> Phase N only` for each phase of the first wave (only Phase 1 when nothing runs beside it).
-
-5. Report the file path and recommend `/create-plan`, feeding this explore doc as context. That is the only next step: explore never recommends `/implement`, however well-defined the idea, because an explore doc is not a plan and implementing from it skips the plan the owner approves.
-
-6. **Ready-to-paste prompt.** End with the exact next prompt in a code block (one block per thread when the user chose to run phases in parallel), **trimmed to what the doc does not already say**:
-   - Always: the command and the explore doc path, plus the output plan path if it matters.
-   - Only if needed: which components or phases are in this round (when the doc lists more), decisions made after the doc was written, and any gate the user wants that the doc doesn't define.
-   - A last line `implement using <model-id> <effort> <chillin|vibin|tweakin>` for the user to fill in, or the roster they already named, verbatim. Never pre-fill a tier: a filled value counts as the user naming it. It is the roster create-plan records in Orchestration, not a go to implement.
-   - Directly under the code block, print a short **roster guide**: (a) the model IDs and efforts available on this machine, from `python3 ~/.agents/skills/stance/scripts/route.py menu` (active families only, per `~/.agents/skills/headless/data/families.json`); without the orchestration bundle say "the session implements itself (Chillin)" instead; (b) one line per stance: chillin = the session works alone (one same-model agent or subagent only for an audit effort bump), vibin = up to 3 agents and subagents combined, tweakin = one agent or subagent per independent task; (c) "Delete the last line to be asked."
-   - Never repeat constraints, links, headlines, or rules already recorded in the doc or the project's instruction files. The next agent reads those itself.
-
-   Good: `/create-plan plans/explore-2026-09-29-bakery-redesign.md, production rebuild from mock-b.html only.` then, on its own line, `implement using <model-id> medium vibin` (shape only; the user fills the model).
-   Too long: re-listing the doc's constraints, links, and component steps inside the prompt.
-
-**Artifact chain:** explore or explore-design writes `plans/explore-YYYY-MM-DD-<slug>.md` → create-plan writes `plans/YYYY-MM-DD-<slug>.md` → implement reads the plan path. Implement never takes an explore doc.
+1. Complete the draft doc Stage 1 wrote (or create it, with today's date and a short kebab-case slug, when Stage 1 was skipped), in the format and with the roadmap step of [doc format](references/doc-format.md). Keep its "Confirmed restatement" as saved.
+2. **Run the cold-start gate** (`~/.agents/skills/handoff/references/cold-start-gate.md`) on the doc as the last write, including its "When create-plan is next" section, so a new session can start create-plan from the paste line alone.
+3. Report the file path and end with the [ready-to-paste prompt](references/doc-format.md#ready-to-paste-prompt) for `/create-plan`. That is the only next step: explore never recommends `/implement`, however well-defined the idea, because an explore doc is not a plan and implementing from it skips the plan the owner approves.
 
 ---
 
 ## Guardrails
 
-- **Interactive only:** never complete all stages autonomously. The best results come from the conversation.
-- **Restatement before research:** don't research or shape until the restatement is confirmed.
-- **Plain English:** no unexplained jargon.
-- **Evidence over impression:** mark guesses as guesses, and measure what can be measured.
-- **Honest about complexity:** do not underestimate effort.
+- **Evidence over impression:** mark guesses as guesses, and measure what can be measured. Be honest about complexity.
 - **Workspace-aware:** ground recommendations in what already exists; do not rebuild existing systems.
-- **Not a plan:** this doc captures the "what" and "why". Detailed implementation steps belong in create-plan or implement.
+- **Not a plan:** the doc holds the what and the why; detailed implementation steps belong in create-plan.
 - **Respect decisions:** once the user has chosen, move forward. Do not relitigate without a strong reason.
-- **No git commits** of exploration artifacts into client-facing trees.
 - **Never invent scope** the user did not confirm, or facts their sources do not support.

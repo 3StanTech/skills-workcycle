@@ -13,7 +13,7 @@ description: >-
 
 Keep one living document per multi-phase initiative that every session reads first and updates last, so it replaces per-session handoffs.
 
-**Decision points:** If an interactive question tool (e.g. `AskUserQuestion`) is available, use it with 2–4 prefilled options, recommended option first and labeled "(Recommended)". Otherwise, print the same options as a numbered list in chat, state the recommended number, and wait for a reply. Never proceed past a decision point on an assumption.
+**Decision points:** ask with the host's question tool, 2 to 4 options, the recommended one first (never on a model tier); without one, print a numbered list. Wait for the answer; never proceed on an assumption.
 
 **Terms.** An *initiative* is one body of work with a single explore doc and a definition of done. A *phase* is a slice of it that ships on its own: it gets its own plan (`create-plan`) and implementation, ends in a live check, and may take several sessions. A project can run several initiatives, so it can have several roadmaps. `master.md` stays the single project-wide state file and only points at roadmaps.
 
@@ -29,7 +29,7 @@ Find the roadmap in this order (first match wins):
 2. The project `master.md` section `## Active roadmaps` (one line per roadmap).
 3. `<handoffs-root>/*/ROADMAP.md` (with a workcycle root) or `<handoffs-root>/roadmap-*/ROADMAP.md` whose header says `Status: Active`.
 
-`<handoffs-root>`, the workcycle folder and work folders are defined once in the `handoff` skill's **Paths**. A roadmap's folder is its work folder: `<handoffs-root>/<YYYY-MM-DD>-<slug>/` with a workcycle root, `<handoffs-root>/roadmap-<slug>/` without one.
+`<handoffs-root>`, the workcycle folder and work folders are defined once in [paths](../handoff/references/paths.md). A roadmap's folder is its work folder: `<handoffs-root>/<YYYY-MM-DD>-<slug>/` with a workcycle root, `<handoffs-root>/roadmap-<slug>/` without one.
 
 If several active roadmaps match and the user did not name one, ask a decision-point question. If none exists and the trigger was not "start a roadmap", say so and offer step 3.
 
@@ -55,17 +55,9 @@ If several active roadmaps match and the user did not name one, ask a decision-p
 
 Only the chained Update then Status runs two modes in one invocation. Create and Close always ask first.
 
-**Suggest, never impose.** When an explore doc or plan proposes 2 or more phases and no roadmap exists, ask: create a roadmap (Recommended) / keep using handoffs. The owner confirms. A yes given during explore or explore-design is that confirmation: those skills run Create themselves in the same turn, without asking again.
-
 ## 3. Create
 
-1. **Read the sources once:** the explore doc, any approved mock or design, the first plan if one exists, and the newest handoff for this work.
-2. **Ask one decision-point round** for anything the sources do not settle: the `/end` milestones (when agents should *suggest* a fold; recommend after the middle phase and after the final phase), the slug, and any locked decision that is still ambiguous.
-3. **Create the folder**, the roadmap's work folder (reuse the explore doc's work folder when it has one; `handoff` skill → Paths), with `ROADMAP.md`. Put the initiative's explore doc and phase plans in `plans/` there, implement run records in `runs/`, and mid-task handoffs in `handoffs/`. Owner-only secret files go in the secret folder (`handoff` §2 step 2), never beside the docs: a workcycle root may be a pushed repo.
-4. **Fill the template, distilling instead of copying.** Copy only what defines the goal: vision, definition of done, users, phase order, must-have / can-wait, out of scope, and locked UX decisions as one line each. For everything else, write the path to the source and say which section to open when. Fill the "Runs with" column, the phase order and the file-ownership decision from the explore doc's `## Parallel work`; when it has none, run explore's Stage 4 parallel check now. Resume here names one paste line per phase of the first wave.
-5. **Point to it from `master.md`.** Add one line under `## Active roadmaps` (create the section if missing): `- <Initiative> (Active, Phase <N>): <path to ROADMAP.md>`. This is the only `master.md` edit this skill makes; everything else waits for `/end`.
-6. **Supersede the handoffs.** Add this first line to every older handoff for this work: `> **Superseded for resuming:** read <path to ROADMAP.md> first. Kept as history.`
-7. **Check it:** step 5, items 7–8.
+Follow [create and close](references/create-and-close.md). When an explore doc or plan proposes 2 or more phases and no roadmap exists, offer it: create a roadmap (Recommended) / keep using handoffs. The owner confirms; a yes given during explore or explore-design already counts.
 
 ## 4. Resume (session start)
 
@@ -116,31 +108,17 @@ Add one line for any Deferred owner reminder whose trigger has arrived. Do not o
 
 ## 7. Close
 
-Run this after the final phase is Closed and its `/end` fold has run.
-
-1. Replace the header's `Status:` line with `Status: Closed <date> · Final SHA <sha>` (never add a second Status line), and replace Resume here with `Initiative closed. Nothing to resume.` plus any Deferred owner reminders still open.
-2. In `master.md`, change the roadmap's line under `## Active roadmaps` to `(Closed <date>)`. Remove it once the owner says it is no longer useful.
-3. Keep the folder as history. Never delete it. With a workcycle root, offer moving it to `<handoffs-root>/_archive/` only when it is eligible under `/end` step 11; move on the owner's yes and fix the links into it as that step says.
-4. **Cleanup offer:** check for new session artifacts with the [cleanup pass](../end/references/cleanup-pass.md). A previous marker covers only items already reviewed.
+After the final phase is Closed and its `/end` fold has run, follow [create and close](references/create-and-close.md#close).
 
 ---
-
-## Output
-
-- Roadmap: `<work folder>/ROADMAP.md`, with `plans/`, `runs/` and `handoffs/` beside it. One file per initiative, overwritten in place, never a dated copy.
-- `master.md`: one pointer line under `## Active roadmaps`.
-- Status mode: chat only, no file.
-
-Write outputs to the work folder, never inside a product repo, or to the session scratchpad; never commit AI-process artifacts to a product repo.
 
 ## Guardrails
 
 - **Never store secrets.** Point to owner-only files by path. A checker ERROR blocks the write from counting as done.
-- **Never commit the roadmap to a product repo or publish it anywhere public,** and never put AI attribution in it or in anything it feeds. Pushing it to the private workcycle root through the cold-start gate's step 8 is the one exception.
-- **Never append to Resume here,** and never let it disagree with the phase table.
+- **Never commit the roadmap or its process files to a product repo or publish them anywhere public,** and never put AI attribution in it or in anything it feeds. Pushing them to the private workcycle root through the cold-start gate's step 8 is the one exception.
+- **Resume here never disagrees with the phase table.**
+- **Never copy whole source docs into it.** Distil the goal-defining parts; link the rest.
 - **Never change a Locked decision without the owner.** Supersede it with a new ID; never edit or renumber it in place.
-- **Never copy whole source docs.** Distil the goal-defining parts; link the rest.
 - **Never invent status.** Shipped means a SHA is live; Closed means its live check passed.
 - **Never run `/end` on your own initiative** between milestones. The owner's `/end` always folds.
-- **Never skip the per-phase questions:** the implementer roster, and permission before creating test infrastructure (local disposables need none).
-- **Never let an active doc pass 16 KB** without compacting it. A Closed doc is history; the checker stops enforcing size and compaction.
+- One `ROADMAP.md` per initiative, overwritten in place, never a dated copy. A Closed doc is history; the checker stops enforcing size and compaction.

@@ -22,7 +22,7 @@ Adapted from a prompt shared by Felix Rieseberg (Anthropic):
 > tools they would use; (4) say what, other than you or me, would show the
 > result is right. Then rewrite my prompt to ask for exactly that.
 
-**Decision points:** If an interactive question tool (e.g. `AskUserQuestion`) is available, use it with 2–4 prefilled options, recommended option first and labeled "(Recommended)". Otherwise, print the same options as a numbered list in chat, state the recommended number, and wait for a reply.
+**Decision points:** ask with the host's question tool, 2 to 4 options, the recommended one first (never on a model tier); without one, print a numbered list. Wait for the answer; never proceed on an assumption.
 
 ## Input
 
