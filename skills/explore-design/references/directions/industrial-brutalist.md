@@ -2,9 +2,8 @@
 
 Direction reference for explore-design Stage 2. A starting point for a named direction, never a requirement to enlarge the brief.
 
-## 1. Skill Meta
-**Name:** Industrial Brutalism & Tactical Telemetry Interface Engineering
-**Description:** Advanced proficiency in architecting web interfaces that synthesize mid-century Swiss Typographic design, industrial manufacturing manuals, and retro-futuristic aerospace/military terminal interfaces. This discipline requires absolute mastery over rigid modular grids, extreme typographic scale contrast, purely utilitarian color palettes, and the programmatic simulation of analog degradation (halftones, CRT scanlines, bitmap dithering). The objective is to construct digital environments that project raw functionality, mechanical precision, and high data density, deliberately discarding conventional consumer UI patterns.
+## 1. The look
+Mid-century Swiss typography, industrial manuals and aerospace or military terminals: rigid modular grids, extreme type scale contrast, utilitarian color and simulated analog wear (halftones, CRT scanlines, bitmap dithering). It should read as raw function, mechanical precision and high data density, not as a consumer UI.
 
 ## 2. Visual Archetypes
 The design system operates by merging two distinct but highly compatible visual paradigms. **Pick ONE per project and commit to it. Do not alternate or mix both modes within the same interface.**

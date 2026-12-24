@@ -97,8 +97,8 @@ The seven common cases:
 Reach for these by behaviour, each rebuilt in the project's own CSS or JS on the tokens above (amicro was studied for them; nothing is copied):
 
 - **Controls:** a glare that crosses a primary button on hover; icon morph (copy → check, play ↔ pause); label that rolls up to a copy; a magnetic pull of a few px toward the cursor.
-- **Cards and lists:** a cursor spotlight on glass or cards; focus-blur on a list so the hovered row stays sharp; a small fan or spread on hover.
-- **Text:** blur-up word reveal; a one-time colour sweep across a headline; count-up for a real number; a short decode on mono labels.
+- **Cards and lists:** a cursor spotlight on glass or cards; focus-blur on a list so the hovered row stays sharp (cross-fade a pre-blurred copy); a small fan or spread on hover.
+- **Text:** blur-up word reveal (cross-fade a pre-blurred copy); a one-time colour sweep across a headline; count-up for a real number; a short decode on mono labels.
 - **Headline:** a slight tilt toward the cursor (about ±2°), spring-damped.
 
 Use at most a few per page, each with a one-sentence reason (page-craft: motion is motivated).

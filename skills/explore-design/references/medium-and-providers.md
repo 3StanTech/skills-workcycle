@@ -49,7 +49,7 @@ The three sources are equal choices. Recommend one only from the brief (for exam
 | Asset | Medium | Why |
 |---|---|---|
 | Page and section mocks when the brand is set (palette, logo, prices, tone known) | **Coded HTML/CSS**, rendered and screenshotted | Exact type, colors, logo and copy; annotate per element in Lavish; responsive in one file; the winner carries into the build |
-| Logos, icons, line art, patterns, badges, simple illustration | **SVG** (Claude-drawn) | Exact, scalable, editable. Complex illustrative marks may start from an image model, then get redrawn as SVG |
+| Logos, custom marks, line art, patterns, badges, simple illustration (interface icons come from the direction's icon library) | **SVG** (Claude-drawn) | Exact, scalable, editable. Complex illustrative marks may start from an image model, then get redrawn as SVG |
 | Generative textures, backgrounds, motion studies | **Canvas / p5.js / CSS** | Code-native; see `algorithmic-art` |
 | Photography (food, places, products, scenes), painterly illustration | **Image model** | Code cannot produce photoreal or painterly raster |
 | Loose moodboards when the direction is wide open (new brand, no references) and AI imagery was chosen | **Image model**, few frames (G2, optional) | Fastest way to explore feel; recode after approval. Otherwise the coded sample mocks compare the directions |

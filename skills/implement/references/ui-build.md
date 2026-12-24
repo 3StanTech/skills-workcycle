@@ -129,7 +129,7 @@ Record the SEO baseline (ranking pages, titles, structured data, social cards) b
 
 ## Right-sizing
 
-A tiny artifact (a single chart, a one-card widget) doesn't need a formal four-sweep audit narrated at the user — silently apply the defaults and move on. A full landing page, dashboard, or multi-view app deserves the explicit audit pass; tell the user what you checked in one or two sentences. This reference makes builds better, not ceremonies longer.
+A tiny artifact (a single chart, a one-card widget) doesn't need the full §3 audit narrated at the user — silently apply the defaults and move on. A full landing page, dashboard, or multi-view app deserves the explicit audit pass; tell the user what you checked in one or two sentences. This reference makes builds better, not ceremonies longer.
 
 ## Guardrails
 

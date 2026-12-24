@@ -2,17 +2,16 @@
 
 Direction reference for explore-design Stage 2. A starting point for a named direction, never a requirement to enlarge the brief.
 
-## 1. Protocol Overview
-Name: Premium Utilitarian Minimalism & Editorial UI
-Description: An advanced frontend engineering directive for generating highly refined, ultra-minimalist, "document-style" web interfaces analogous to top-tier workspace platforms. This protocol strictly enforces a high-contrast warm monochrome palette, bespoke typographic hierarchies, meticulous structural macro-whitespace, bento-grid layouts, and an ultra-flat component architecture with deliberate muted pastel accents. It actively rejects standard generic SaaS design trends.
+## 1. The look
+A document-style interface like a good workspace app: high-contrast warm monochrome, strong type hierarchy, wide whitespace, bento grids, flat components and a few muted pastel accents.
 
-## 2. Absolute Negative Constraints (Banned Elements)
-The AI must strictly avoid the following generic web development defaults:
+## 2. Banned elements
+Generic web defaults this direction does not use:
 - DO NOT use the "Inter", "Roboto", or "Open Sans" typefaces.
 - DO NOT use generic, thin-line icon libraries like "Lucide", "Feather", or standard "Heroicons".
 - DO NOT use Tailwind's default heavy drop shadows (e.g., `shadow-md`, `shadow-lg`, `shadow-xl`). Shadows must be practically non-existent or heavily customized to be ultra-diffuse and low opacity (< 0.05).
 - DO NOT use primary colored backgrounds for large elements or sections (e.g., no bright blue, green, or red hero sections).
-- DO NOT use gradients, neon colors, or 3D glassmorphism (beyond subtle navbar blurs).
+- DO NOT use visible gradients, neon colors, or 3D glassmorphism (beyond subtle navbar blurs and the near-invisible background light in §6 and §7).
 - DO NOT use `rounded-full` (pill shapes) for large containers, cards, or primary buttons.
 - DO NOT use emojis anywhere in code, markup, text content, headings, or alt text. Replace with proper icons or clean SVG primitives.
 - Content: never invent names, brands or figures; follow the floor's [content honesty](../../../implement/references/ui-build/page-craft.md#content-honesty) rules (tagged placeholders).
@@ -45,7 +44,7 @@ Color is a scarce resource, utilized only for semantic meaning or subtle accents
 - Primary Call-To-Action (Buttons):
   - Solid background `#111111`, text `#FFFFFF`. 
   - Slight border-radius (`4px` to `6px`). No box-shadow. 
-  - Hover state should be a subtle color shift to `#333333` or a micro-scale `transform: scale(0.98)`.
+  - Hover state should be a subtle color shift to `#333333`; `transform: scale(0.98)` belongs to `:active` (§7).
 - Tags & Status Badges:
   - Pill-shaped (`border-radius: 9999px`), very small typography (`text-xs`), uppercase with wide tracking (`letter-spacing: 0.05em`).
   - Background must use the defined Muted Pastels.
@@ -54,8 +53,8 @@ Color is a scarce resource, utilized only for semantic meaning or subtle accents
   - Use a clean, sharp `+` and `-` icon for the toggle state.
 - Keystroke Micro-UIs:
   - Render shortcuts as physical keys using `<kbd>` tags: `border: 1px solid #EAEAEA`, `border-radius: 4px`, `background: #F7F6F3`, using the Monospace font.
-- Faux-OS Window Chrome:
-  - When mocking up software, wrap it in a minimalist container with a white top bar containing three small, light gray circles (replicating macOS window controls).
+- Window frame:
+  - A real screenshot or a real component preview may sit in a minimalist container with a white top bar and three small, light gray circles. Never draw the product UI inside it (floor: [content honesty](../../../implement/references/ui-build/page-craft.md#content-honesty)).
 
 ## 6. Iconography & Imagery Directives
 - System Icons: Use "Phosphor Icons (Bold or Fill weights)" or "Radix UI Icons" for a technical, slightly thicker-stroke aesthetic. Standardize stroke width across all icons.
@@ -77,10 +76,10 @@ When tasked with writing frontend code (HTML, React, Tailwind, Vue) or designing
 2. Constrain the main typography content width to `max-w-4xl` or `max-w-5xl`.
 3. Apply the custom typographic hierarchy and monochromatic color variables immediately.
 4. Ensure every card, divider, and border adheres strictly to the `1px solid #EAEAEA` rule.
-5. Add scroll-entry animations to all major content blocks.
+5. Add a scroll entry only where it serves hierarchy or sequence (floor: motion is motivated).
 6. Ensure sections have visual depth through imagery, ambient gradients, or subtle textures — no empty flat backgrounds.
-7. Provide code that reflects this high-end, uncluttered, editorial aesthetic natively without requiring manual adjustments.
 
 ## Overrides of web.md
 
+- §1 "skip gradients" (minimalist row): allows soft radial light at about 0.03 opacity behind sections (§6), never a visible gradient.
 - §8 "blobs": allows one very slow, near-invisible ambient radial gradient (opacity 0.02–0.04) behind the hero, on a fixed `pointer-events: none` layer.
