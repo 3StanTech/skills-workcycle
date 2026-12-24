@@ -36,7 +36,7 @@ Avoid these signatures unless the brief explicitly asks for them. Production-tes
 
 ## 11. REDESIGN PROTOCOL
 
-This skill handles **greenfield builds AND redesigns**. Misclassifying the mode is the single biggest source of bad redesign output.
+Taste covers new builds and redesigns. Misclassifying the mode is the single biggest source of bad redesign output.
 
 ### 11.A Detect the Mode (first action)
 * **Greenfield** - no existing site, or full overhaul approved. Dial baseline from Section 1.
@@ -84,9 +84,7 @@ Taste is for landing pages, portfolios and marketing redesigns. Dashboards, dens
 
 ## 14. FINAL PRE-FLIGHT CHECK
 
-Run this matrix before outputting code. This is the last filter.
-
-**THIS IS NOT OPTIONAL. Run every box. If any box fails, the output is not done.**
+Run every box before delivering; the page is not done while one fails.
 
 - [ ] **Floor checks pass**: every section of [page-craft.md](../../../../implement/references/ui-build/page-craft.md) (composition, visual craft, motion safety, content honesty, theme, launch checklist) and the [ui-build.md](../../../../implement/references/ui-build.md) pillars. Taste's own boxes follow.
 - [ ] **Brief inference** declared (Section 0.B one-liner)?
@@ -114,7 +112,5 @@ Run this matrix before outputting code. This is the last filter.
 - [ ] **Motion** isolated in client-leaf components with `'use client'` at the top, memoized?
 - [ ] **No AI Tells** from Section 9 (Inter as default, AI-purple, three-equal cards, Jane Doe, Acme, "Quietly in use at")?
 - [ ] **One design system** per project (no Material + shadcn mixed)?
-
-If a single checkbox cannot be honestly ticked, the page is not done. Fix it before delivering.
 
 ---

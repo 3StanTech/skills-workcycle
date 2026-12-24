@@ -17,3 +17,7 @@ the current phase; do not read the full library for every task.
 - [Redesign preservation and quality checks](review.md)
 - [Motion skeletons (on demand)](motion-skeletons.md)
 - [Optional design-system installation and source reference](platform-reference.md)
+
+## Overrides of web.md
+
+- §3 "left-text/right-image": allowed as a first choice when `DESIGN_VARIANCE` is above 4 ([implementation](implementation.md) §4.3), where a centered hero is avoided.

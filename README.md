@@ -138,6 +138,7 @@ cd ~/.agents/bundles/skills-workcycle
 python3 -m unittest discover -s skills/work-audit/tests
 python3 -m unittest discover -s skills/roadmap/tests
 python3 -m unittest discover -s skills/handoff/tests
+python3 -m unittest discover -s scripts/tests
 CREATE_PLAN_GUARD_SCRIPT=$PWD/hooks/create-plan-no-implement.py python3 -m unittest discover -s hooks -p 'test_*.py'
 ```
 

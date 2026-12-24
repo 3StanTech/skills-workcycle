@@ -41,7 +41,7 @@ After the design read, set three dials. Every layout, motion, and density decisi
 * **`MOTION_INTENSITY: 6`** - 1 = Static, 10 = Cinematic / Physics
 * **`VISUAL_DENSITY: 4`** - 1 = Art Gallery / Airy, 10 = Cockpit / Packed Data
 
-**Baseline:** `8 / 6 / 4`. Use these unless the design read overrides them. Do not ask the user to edit this file - overrides happen conversationally.
+**Baseline:** `8 / 6 / 4`. Use these unless the design read overrides them. The user changes them in chat.
 
 ### 1.A Dial Inference (design read → dial values)
 | Signal | VARIANCE | MOTION | DENSITY |
@@ -68,7 +68,7 @@ After the design read, set three dials. Every layout, motion, and density decisi
 | Redesign - overhaul | +2 | +2 | match |
 
 ### 1.C How the Dials Drive Output
-Use these (or user-overridden values) as global variables. Cross-references throughout this document refer to these exact variable names - never invent aliases like `LAYOUT_VARIANCE` or `ANIM_LEVEL`.
+Every taste file refers to the dials by these exact names, with the values set here or by the user.
 
 ---
 
@@ -122,8 +122,8 @@ For these directions, there is **no single official package**. Build with native
 
 ### MOTION_INTENSITY (Level 1-10)
 * **1-3 (Static):** No automatic animations. CSS `:hover` and `:active` states only. `prefers-reduced-motion` is the default mode anyway.
-* **4-7 (Fluid CSS):** `transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1)`. `animation-delay` cascades for load-ins. Focus on `transform` and `opacity`.
-* **8-10 (Advanced Choreography):** Complex scroll-triggered reveals, parallax, scroll-driven animation (CSS `animation-timeline` or GSAP ScrollTrigger). Use Motion hooks. Scroll safety follows the floor ([page-craft.md → Motion safety](../../../../implement/references/ui-build/page-craft.md#motion-safety)). See Section 5.D for the allowed alternatives.
+* **4-7 (Fluid CSS):** `transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s cubic-bezier(0.16, 1, 0.3, 1)`, never `transition: all`. `animation-delay` cascades for load-ins.
+* **8-10 (Advanced Choreography):** Complex scroll-triggered reveals, parallax, scroll-driven animation (CSS `animation-timeline` or GSAP ScrollTrigger). Use Motion hooks. Scroll safety follows the floor ([page-craft.md → Motion safety](../../../../implement/references/ui-build/page-craft.md#motion-safety)).
 
 ### VISUAL_DENSITY (Level 1-10)
 * **1-3 (Art Gallery):** Lots of white space. Huge section gaps (`py-32` to `py-48`). Expensive, clean.

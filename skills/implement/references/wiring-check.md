@@ -16,7 +16,7 @@ Three behaviors define this check:
 
 ### 0. Load prior knowledge
 
-Look for `qa-notes.md` in the project root (or working directory). If it exists, read it — confirmed intents, prior answers, intentional exceptions. Treat its contents as ground truth unless the code has visibly changed in a way that contradicts it. If it doesn't exist, create it at the end of this pass.
+Look for `qa-notes.md` in the project's workcycle folder ([paths](../../handoff/references/paths.md)), never in the product repo. If it exists, read it — confirmed intents, prior answers, intentional exceptions. Treat its contents as ground truth unless the code has visibly changed in a way that contradicts it. If it doesn't exist, create it at the end of this pass.
 
 ### 1. Build the inventory
 
@@ -65,11 +65,11 @@ Deliver a report ordered by what hurts most:
 
 Right-size it: a single artifact gets a few sentences; a codebase gets the structured report.
 
-If you write a report file, and the working directory is a git repository, write outputs to the project folder outside the git tree, or to the session scratchpad — never commit process artifacts. Prefer keeping `qa-notes.md` as a durable project note the user can edit; if the repo is client-facing and the user does not want it committed, place it outside the git tree and say where.
+If you write a report file, and the working directory is a git repository, write outputs to the project folder outside the git tree, or to the session scratchpad — never commit process artifacts. `qa-notes.md` is a durable note the user can edit; say where it is.
 
 ### 5. Write back what you learned
 
-Create or update `qa-notes.md` in the project. Append, don't overwrite; keep entries dated and terse:
+Create or update that `qa-notes.md`. Append, don't overwrite; keep entries dated and terse:
 
 ```markdown
 # QA Notes
