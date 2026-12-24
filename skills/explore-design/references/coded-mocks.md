@@ -132,8 +132,9 @@ Every mock page, before the owner sees it and after a change to layout or a phot
 - Windows: 390×844, 1028×700 (the Lavish panel), 1440×900, 1778×1000 and 1920×1080.
 - Use a fresh `--out` folder per run. A state behind a click needs its own run
   (`--click <selector>`).
-- **It lists, it never judges.** Look at every sheet and crop: a cut face, head or subject
-  is a fault; a full-window landscape on a phone usually is not.
+- **It lists, it never judges,** so a listed item alone never blocks showing the mock. Look at
+  every sheet and crop: a cut face, head or subject is a fault; a full-window landscape on a
+  phone usually is not.
 - Fix or accept each item and log it in the README gate log: `Window check <page>:
   <listed>, <fixed>, <accepted and why>`.
 
