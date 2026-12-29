@@ -1,7 +1,8 @@
 // Galaxy background recipe (skills-workcycle, MIT; see the repository LICENSE).
 // A dark sky on a <canvas>: drifting stars with parallax and a faint nebula. Every
-// effect below is off by default, so the plain call gives a quiet sky; each effect is
-// meant to sit behind a live switch while the owner reviews the mock (see README.md).
+// effect below is off by default (the black hole brings its falling points with it), so
+// the plain call gives a quiet sky; each effect is meant to sit behind a live switch
+// while the owner reviews the mock (see README.md).
 // Re-made from scratch; several effects were inspired by amicro.dev (MIT, nothing
 // copied) and the shockwave by Kubai087's tip 013 (rules rewritten, no prompt used).
 //
@@ -19,7 +20,9 @@
 //   you scroll toward, tilt (depth tilt: near stars follow the cursor most),
 //   pull (1 = stars lean toward the cursor, -1 = they bend around it like a lens),
 //   horizons (function returning [{ apex, dir: 'in' | 'out' }] in viewport px: black-hole
-//   rims at page markers), holeDark, crossing ('off' | 'sweep' | 'ripple' | 'both'),
+//   rims at page markers), holeDark, holePoints (density, 0 = none; on by default with
+//   horizons): points inside the hole falling to its middle, which is fixed in the page
+//   (needs an 'in' and an 'out' horizon), crossing ('off' | 'sweep' | 'ripple' | 'both'),
 //   chroma (warm/cool split on a rim), still (force the still frame).
 // API: update(next) rebuilds the stars; set(next) changes options without a rebuild;
 //   shockwave(x, y) sends one ring across the sky; focusIn() fades the sky in once;
@@ -29,7 +32,7 @@ const DEFAULTS = {
   density: 0.00022, drift: 0.012, parallax: 0.18, nebula: true, starBoost: 1, twinkle: 0.28,
   glints: 0, milky: false, constellations: 0, lineAlpha: 0.16, nodeAlpha: 0.55, node: 'dot',
   interactive: false, base: 0.3, sparse: 0.54, radius: 300, tilt: 0, pull: 0,
-  horizons: null, holeDark: 0.72, crossing: 'off', chroma: false, still: false,
+  horizons: null, holeDark: 0.72, holePoints: 1, crossing: 'off', chroma: false, still: false,
 };
 
 export function starfield(canvas, opts = {}) {
@@ -88,6 +91,10 @@ export function starfield(canvas, opts = {}) {
       const pts = Array.from({ length: 4 + Math.floor(rand() * 3) }, () => ({ x: cx + (rand() - 0.5) * 300, y: cy + (rand() - 0.5) * 200 }));
       return { pts, cy, z: 0.35 + rand() * 0.4, phase: i * 1.7 };
     });
+    for (const s of falling) {                    // seeded last, so the sky above keeps its layout
+      const tint = rand(); s.q = rand(); s.z = rand(); s.k = 3000 + 6000 * rand(); aim(s);
+      s.c = tint > 0.92 ? 'warm' : tint > 0.74 ? 'cool' : 'white';
+    }
   }
 
   // Pointer and scroll state, eased in draw().
@@ -235,6 +242,7 @@ export function starfield(canvas, opts = {}) {
   // The interior is darkened over the stars; each rim is an accretion disk that blazes
   // as you approach and cross it.
   const heat = { in: 0.3, out: 0.3 }, lastP = { in: null, out: null }, ev = { in: null, out: null };
+  const falling = Array.from({ length: 4000 }, () => ({ q: 0, z: 0, k: 0, c: '', ux: 0, uy: 0 }));
   let embers = [], lastT = 0, speed = 0, lastHY = scrollY;
   function arcPts(apex, dir) {
     const Rx = w * 0.95, Ry = Math.max(720, h * 1.05), pts = [];
@@ -258,7 +266,9 @@ export function starfield(canvas, opts = {}) {
       ctx.save(); ctx.fillStyle = `rgba(0,0,0,${o.holeDark})`; ctx.beginPath();
       if (top) top.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); else { ctx.moveTo(-60, -60); ctx.lineTo(w + 60, -60); }
       if (bot) [...bot].reverse().forEach(([x, y]) => ctx.lineTo(x, y)); else { ctx.lineTo(w + 60, h + 60); ctx.lineTo(-60, h + 60); }
-      ctx.closePath(); ctx.fill(); ctx.restore();
+      ctx.closePath(); ctx.fill();
+      if (o.holePoints && hin && hout) { ctx.clip(); points((hin.apex + hout.apex) / 2, hout.apex - hin.apex, dt, frozen); }
+      ctx.restore();
     }
     for (const [hz, pts] of [[hin, top], [hout, bot]]) {
       if (!hz) continue;
@@ -283,6 +293,26 @@ export function starfield(canvas, opts = {}) {
       ctx.beginPath(); ctx.arc(e.x, e.y, 0.6 + 1.1 * f, 0, Math.PI * 2); ctx.fill();
     }
     ctx.restore();
+  }
+  // Points inside the hole fall to (w / 2, cy). cy is the middle between the two horizons, so it
+  // scrolls with the page; never centre on the visible part of the hole, or the points slide
+  // against the content. q is the share of the field's area a point has crossed: r = R * sqrt(1 - q)
+  // with q advancing evenly keeps the density uniform at all times and quickens the fall near
+  // the middle. R reaches the hole's far corners; past 4000 points a very long hole thins out.
+  const aim = (s) => { const a = rand() * Math.PI * 2; s.ux = Math.cos(a); s.uy = Math.sin(a); };
+  function points(cy, holeH, dt, frozen) {
+    const R = Math.hypot(w / 2, holeH / 2) + 40, n = Math.min(falling.length, Math.round(Math.PI * R * R * 0.00015 * o.holePoints));
+    ctx.lineCap = 'round';
+    for (let i = 0; i < n; i++) {
+      const s = falling[i];
+      if (!frozen) { s.q += dt * s.k * (1 + 5 * speed) / (R * R); if (s.q >= 1) { s.q %= 1; aim(s); } }
+      const d = R * Math.sqrt(1 - s.q), x = w / 2 + s.ux * d, y = cy + s.uy * d;
+      if (x < -80 || x > w + 80 || y < -80 || y > h + 80) continue;
+      const a = (0.17 + 0.48 * s.z) * smooth(d / 70), len = 3 + 1200 * s.z / (d + 100) + (frozen ? 0 : 60 * speed * s.z);
+      ctx.strokeStyle = ctx.fillStyle = pal[s.c]; ctx.lineWidth = 0.5 + 0.8 * s.z;
+      ctx.globalAlpha = a * 0.4; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + s.ux * len, y + s.uy * len); ctx.stroke();
+      ctx.globalAlpha = a; ctx.beginPath(); ctx.arc(x, y, 0.45 + 0.7 * s.z, 0, Math.PI * 2); ctx.fill();
+    }
   }
   const line = (pts, dy = 0) => { ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y + dy) : ctx.moveTo(x, y + dy))); };
   function rim(pts, H, t, frozen, dir) {
