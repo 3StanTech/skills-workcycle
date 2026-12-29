@@ -39,7 +39,7 @@ The canvas is decoration: `aria-hidden`, no pointer input, and nothing on the pa
 
 ## Options
 
-Every effect is off by default; the plain call gives stars, nebula, parallax and twinkle.
+Every effect is off by default; the plain call gives stars, nebula, parallax and twinkle. Turning on the black hole (`horizons`) also turns on its falling points (`holePoints`).
 
 | Option | Default | What it does | Live switch |
 |---|---|---|---|
@@ -55,6 +55,7 @@ Every effect is off by default; the plain call gives stars, nebula, parallax and
 | `tilt` | 0 | Depth tilt: near stars follow the cursor most | Depth tilt |
 | `pull` | 0 | `1` stars lean toward the cursor; `-1` they bend around it like a lens | Cursor gravity: off / pull / lens |
 | `horizons` | null | Function returning `[{ apex, dir }]` in viewport px; draws black-hole rims at page markers (`'in'`: hole below, `'out'`: hole above) and darkens the interior by `holeDark` | Black hole |
+| `holePoints` | 1 | On whenever `horizons` is set; `0` turns it off. Points inside the hole that fall to its middle; higher is denser. The middle lies halfway between the first `'in'` and `'out'` horizons, so it is fixed in the page and scrolls with the content. Needs both horizons; with one, no points are drawn | Falling points |
 | `crossing` | `'off'` | When a rim crosses mid-screen: `'sweep'` (a band of light runs along it), `'ripple'` (two rings move away), `'both'` | Horizon crossing |
 | `chroma` | false | The rim's hot core splits warm above, cool below | Chromatic rim |
 | `still` | false | Force the still frame (review switch for "what reduced-motion visitors see") | Still frame |
