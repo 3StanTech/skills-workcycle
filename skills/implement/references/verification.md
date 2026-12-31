@@ -28,12 +28,12 @@ Good scenario cases include failure paths: bad input, empty input, a dependency 
 
 Every failed gate (a scenario, a check, a CI or release run) gets one line in the scenario's evidence, in this shape:
 
-`<gate> — class: product | checker | network | unknown — changed since last run: <…> — next check: <smallest scenario that answers the open question, and the engines it names> — broad pass due: <when>`
+`<gate> — class: product | checker | network | unknown — changed since last run: <…> — next check: <smallest scenario that answers the open question, and the engines it names> — broad pass due: <when>[ — accepted by owner <YYYY-MM-DD>]`
 
 - **product:** the thing under test is wrong (the page disagrees with its approved source). **checker:** the check itself is wrong or racy. **network:** a slow or failed link. **unknown:** not yet explained.
 - Rerun the named next check first, on the engines it names, before any broad rerun. A full rerun that names no open question does not answer one.
 - Keep failed evidence; never delete a failed run's artifacts.
-- An `unknown` failure stays open and blocks release until it is classified or the owner accepts it. Acceptance works once: the second time the same failure appears, trace its cause before release instead of carrying it as a known watch item.
+- An `unknown` failure stays open and blocks release until it is classified or the owner accepts it, noted on its line. Acceptance is the owner's exception to the green-check rule and works once. Before asking, look for the same failure in the project's earlier evidence and findings files: the second time it appears, trace its cause before release instead of carrying it as a known watch item.
 - A timeout or network failure is never a pass. Rerun it under the agreed conditions.
 - Narrow reruns never replace the agreed broad release pass, the affected engines or the known-failure controls.
 
@@ -78,7 +78,7 @@ A check that has never been seen failing is not evidence. Every new test, lint r
 
 ## New gates start in observe mode
 
-A new blocking hook, guard or CI gate ships with two modes. In **observe** mode it logs what it would have blocked and blocks nothing; it moves to **enforce** once the owner has read that log and its false positives are fixed. The negative control is run in enforce mode. When a hook in enforce mode blocks, stop and report; never work around it. Existing hooks are not retrofitted.
+A new blocking hook, guard or CI gate ships with two modes. In **observe** mode it logs what it would have blocked and blocks nothing; it moves to **enforce** once the owner has read that log and its false positives are fixed. The negative control is run in enforce mode. When a hook in enforce mode blocks, stop and report; never work around it. Existing hooks are not retrofitted. This is for gates that police how people and agents work. A test, a regression guard or a limit the owner already set (the one-second load time) blocks from its first run, once its negative control is shown and the current version passes.
 
 ## Script hygiene
 
@@ -95,7 +95,6 @@ Example: `<work folder>/mocks/verify/scripts/timed-reload.cjs` (Node timer plus 
 2. **Pure rules with many boundary inputs.** Date and timezone helpers, money and rounding, parsers, validators, scoring formulas: cheap to check thousands of inputs without a browser. Where the language has a property-test library (fast-check, Hypothesis, proptest), write these as properties rather than hand-picked inputs: a round trip returns the original (encode then decode, parse then print); an invariant always holds (a balance never goes negative); doing it twice equals doing it once (a migration, a retry, a normaliser); the fast version matches a slow, obviously correct one. Generated inputs do not share the author's blind spots.
 3. **Data/API contracts.** Integration tests at boundaries where schemas drift: service to service, app to database, app to a provider's response shape.
 4. **Golden examples.** Fixtures captured from real data (anonymised), checked against known-good output. For a migration or rewrite, the old system is the known-good source: run old and new on the same inputs (generated, or sampled real data, anonymised), ignore differences that do not matter (whitespace, key order), and keep a short list of differences the owner approved. Any other difference is a bug or an unannounced breaking change.
-
 5. **Regression guards.** Every fixed bug leaves a check that would have caught it, unless one already does. Use the simplest layer that can see the fault: a type, then a lint rule, then a script over the source or the built output, then a browser test. The guard fails on the fault, not on any edit: a script may read source only where the text itself is the fault (a dead link, a wrong picture width, a secret). Show it failing first ([negative controls](#negative-controls)). It joins the command the project already runs before a push, and its CI where it has one.
 
 E2E specs (Playwright) that encode an owner-approved scenario count as case 1.
@@ -103,10 +102,10 @@ E2E specs (Playwright) that encode an owner-approved scenario count as case 1.
 ## Banned
 
 - **Tautological tests:** they restate the implementation (assert that a function returns what its body obviously returns, or that a constant equals itself).
-- **Change-detector tests:** they fail on any edit rather than on wrong behaviour. This includes tests that read source files as strings, snapshot internal structure, or assert exact markup or class names that users never see.
+- **Change-detector tests:** they fail on any edit rather than on wrong behaviour. This includes tests that read source files as strings, snapshot internal structure, or assert exact markup or class names that users never see. A script that reads source because the text itself is the fault (allowed case 5) is not one.
 - **Mocking the unit under test,** or mocking so much that the test checks the mock.
 - **TDD by default.** Agent-written failing tests first, then code, measured worse and costlier for agents. Use it only when the owner asks.
-- **Papering over a flaky test:** skipping it, adding sleeps, or re-running until it passes. Find the cause. If it cannot be found and the change added the test, delete it and list it (file, test name, why) in the report; an existing test is deleted only with the owner's yes, and stays running until then.
+- **Papering over a flaky test:** skipping it, adding sleeps, or re-running until it passes. Find the cause. If it cannot be found and the change added the test, delete it and list it (file, test name, why) in the report, except a regression guard: replace that with a steadier check that also fails on the bug, else the bug fix is not done. An existing test is deleted only with the owner's yes, and stays running until then.
 - **A second guard for the same bug.** When an existing behaviour test or scenario could have caught it, fix that test's data or assertion instead.
 
 ## Existing tests

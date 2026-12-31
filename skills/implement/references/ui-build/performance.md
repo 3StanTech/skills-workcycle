@@ -153,7 +153,6 @@ Every page of a public website is ready in under one second, and stays there.
 
 For real visitors on any connection; the one-second rule above is the stricter goal.
 
-
 - **LCP (Largest Contentful Paint) < 2.5s** — the main content is visible.
   Usual fixes: hero image weight/priority, render-blocking scripts, server
   response time.
