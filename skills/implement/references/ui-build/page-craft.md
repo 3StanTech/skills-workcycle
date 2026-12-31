@@ -156,6 +156,7 @@ Every page that will go live, and every mock meant to become one, shows or reser
 - [ ] A cookie-consent notice where the audience's jurisdiction requires one
 - [ ] A way back from every page
 - [ ] No broken images or dead links (hotlinked image URLs checked)
+- [ ] A public website's page is ready in under one second, an app's within the number in its plan, timed by a check ([load time](performance.md#load-time-one-second))
 
 ## Sources
 

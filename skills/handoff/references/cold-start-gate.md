@@ -10,7 +10,7 @@ urgent stops stay with the `handoff` skill.
    - `Verified <YYYY-MM-DD HH:MM>:` repo, branch and HEAD per repo, or "not a git repo";
    - **Read first:** each path with its reason ("this doc only" when it carries everything);
    - **Next:** the exact paste command in backticks (`/create-plan <path>`, `/implement <path>`,
-     `/work-audit fix <path>`);
+     `/work-audit fix <path>`, `/work-audit resume <path>`);
    - the line "No `/handoff` needed" (older docs say "No `/prime` or `/handoff` needed"; both pass).
 2. **Decisions made in chat** during or after the stage are copied into the doc (Discovery Notes,
    Design Decisions or Locked decisions), dated. A decision left only in chat is lost. The
@@ -29,7 +29,7 @@ urgent stops stay with the `handoff` skill.
      plan uses `gh` (CI waits, PRs; in a cloud session probe `gh api repos/<owner>/<repo>` instead:
      its GitHub proxy serves REST for attached repos, fails `gh auth status` and refuses GraphQL
      such as `gh pr`), and the expiry of any test infrastructure it reuses;
-   - before work-audit fix: the findings file's `Recorded at` SHAs still match;
+   - before work-audit fix: the findings file's `Recorded at` SHAs still match (before a resume: its `Verified` line);
    - phase plans: anything the plan's Environments names.
 
    A failed probe becomes a doc change (a step, an owner pre-flight item), never "check later".
