@@ -1,6 +1,6 @@
 # Cloud sessions: the audit runs on the owner's machine
 
-Read this when `CLAUDE_CODE_REMOTE=true` (a Claude Project's cloud threads included), or when a paste line written by such a session starts the audit here. The audit stage (audit, fixes, re-checks, report) never runs in a cloud session, so auditors use the CLIs and subscriptions signed in on the owner's machine.
+Read this when `CLAUDE_CODE_REMOTE=true` (a Claude Project's cloud threads included), or when a paste line written by such a session starts the audit here. The audit stage (audit, fixes, re-checks, report) never runs in a cloud session, so auditors use the CLIs and subscriptions signed in on the owner's machine. The first pass of a [`project` scope](project-scope.md) is build work and may run in the cloud; its audit is handed off like any other.
 
 **In the cloud session**, instead of Phase 0:
 

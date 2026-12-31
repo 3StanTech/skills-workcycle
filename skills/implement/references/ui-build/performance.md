@@ -12,7 +12,8 @@ listed and stop when it's fast.
 - [Runtime & rendering performance](#runtime--rendering-performance)
 - [React-specific](#react-specific)
 - [Network & caching](#network--caching)
-- [Core Web Vitals targets](#core-web-vitals-targets)
+- [Load time: one second](#load-time-one-second)
+- [Core Web Vitals limits](#core-web-vitals-limits)
 - [Measuring instead of guessing](#measuring-instead-of-guessing)
 
 ## Images & media weight
@@ -135,7 +136,23 @@ all on the main thread that also handles the user's taps.
 - Show cached/stale data immediately and refresh in background
   (stale-while-revalidate pattern) where freshness tolerances allow.
 
-## Core Web Vitals targets
+## Load time: one second
+
+Every page of a public website is ready in under one second, and stays there.
+
+- **Ready** means the load event has fired, the fonts of the first view are usable and
+  its pictures are decoded. A download time alone is too kind.
+- **Conditions:** 10 megabits and 40 ms round trips (Lighthouse's desktop network), a
+  cold cache, at desktop, sharp desktop (2x) and phone size.
+- **Keep it there:** a check times every page on every pull request. A page, font or
+  picture that fails to load is a failure, never a fast result.
+- Live times depend on the visitor's connection: report them, but judge by the check.
+- An app with data behind it names its own number in the plan.
+
+## Core Web Vitals limits
+
+For real visitors on any connection; the one-second rule above is the stricter goal.
+
 
 - **LCP (Largest Contentful Paint) < 2.5s** — the main content is visible.
   Usual fixes: hero image weight/priority, render-blocking scripts, server

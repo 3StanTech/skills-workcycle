@@ -97,7 +97,8 @@ Working defaults:
 - **Respect the render loop.** Debounce input-driven work, animate `transform`/`opacity` instead of layout properties, batch DOM reads/writes.
 - **Long lists get help.** Past a few hundred rows, paginate, lazy-render, or virtualize.
 - **React specifics** (when applicable): key lists properly, keep state local, derive rather than duplicate state, memoize only measured hot spots.
-- **Know the vitals** as targets: LCP under ~2.5s, CLS under 0.1, INP under 200ms.
+- **A public page is ready in under one second**, and a check on every pull request keeps it there (conditions in `ui-build/performance.md` → Load time). An app names its own number in the plan.
+- **Know the vitals** as limits for real visitors: LCP under ~2.5s, CLS under 0.1, INP under 200ms.
 
 Full treatment: `ui-build/performance.md`.
 

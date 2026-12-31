@@ -12,7 +12,7 @@ The build cycle as agent skills: explore an idea, plan it, implement it, audit t
 | `be-ambitious` | Rewrite a task into a deeper, not bigger, version; feeds explore's expert lens and outside check |
 | `create-plan` | Write a detailed, plan-only implementation plan before coding |
 | `implement` | Execute a clear, authorized plan, verify it and report |
-| `work-audit` | Audit that auto-fixes clear issues before commit, Light or Full depth |
+| `work-audit` | Audit that auto-fixes clear issues before commit, Light or Full depth; `project` scope sweeps, fixes and guards a whole site or app first |
 | `handoff` | Pause mid-task or stop urgently, resumable on any host; owns the cold-start gate every stage doc passes |
 | `roadmap` | One living `ROADMAP.md` per multi-phase initiative |
 | `remind` | Park a reminder in an existing project file so it resurfaces later |

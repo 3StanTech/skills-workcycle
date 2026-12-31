@@ -6,7 +6,8 @@ description: >-
   `report` and `fix <findings-file>`; /implement runs it as its final review, with
   the auditor and depth named or confirmed by the owner. Trigger: /work-audit, $work-audit, "audit our work", "check what
   we built", "work audit". Scopes: this session (default), a commit range, or a
-  plan/roadmap's repos and live targets. Host-neutral (Codex and Grok have no
+  plan/roadmap's repos and live targets, or a whole project (`project`: "audit the whole site",
+  "find every bug in this app"). Host-neutral (Codex and Grok have no
   built-in review). Use when something was built and needs a thorough check
   before committing. Not for diff-only bug hunting (in Claude Code use
   /code-review), code-quality cleanup (/simplify), or wiring-only QA
@@ -27,10 +28,11 @@ Fresh agents verify the work in scope, fix the unambiguous, and leave a clean co
 ```
 /work-audit [light|full] [report] [<scope>]
 /work-audit fix <findings-file>
-scope = session (default) | range <base>..<head> | plan <path> | roadmap <path>
+scope = session (default) | range <base>..<head> | plan <path> | roadmap <path> | project <path>
 ```
 
 - `session`: what this session built or changed. `range`: committed work; ownership is `git diff --name-only <base>..<head>`, and dirty files outside it are not ours. `plan` / `roadmap`: the repos, commits and live targets the doc lists.
+- `project`: a whole site, app or repo, older faults included. A first pass sweeps, fixes and guards it; the phases below then audit that pass. Read [project scope](references/project-scope.md) first.
 - **Depth** named in the request, or already chosen after triage, is used without asking. Otherwise run triage and ask one depth question with its verdict as the recommended option; with "no questions" the verdict is used. "Ask after triage" is a deferral, not a depth.
 - **`report`:** run Phases 0–4 and 7 only. The findings file stays `Status: Open` and gains `## Fix queue` (each unambiguous fix: file, locus, fix) plus `Recorded at: <repo>@<HEAD sha>` per repo, with the content hash (`git hash-object <file>`) of each scoped file that differs from that commit (file mtimes for `--files` scopes). Its `## Unproven` list stays for the fix run.
 - **`fix <findings-file>`:** if any repo HEAD or file changed since `Recorded at`, re-check that each queued finding still applies; drop and note those that do not. Then run Phases 5–7 on the queue. With an empty queue but an unproven list, go straight to Phase 6's last look.
@@ -41,6 +43,7 @@ scope = session (default) | range <base>..<head> | plan <path> | roadmap <path>
 - **Fix what matters now; file the rest.** Every finding gets a score, frequency × severity (each 1–10). 5 or more is fixed now, small stuff included; under 5 is filed and the owner is told. Do not design for rare or future cases nobody asked about.
 - **Pause and ask only for** (1) irreversible destruction (delete a file the work did not create; drop a DB column) and (2) genuine ambiguity (two valid fixes, and the wrong pick makes it worse). Neither is ever auto-applied.
 - **Prove in reality.** Walk every realistic usage path and, where executable, run the proof.
+- **A claimed number is not proof.** A score, load time or catch rate the work reports about itself is written "claimed" until an auditor has checked how it is measured and measured it again.
 - **Stay in scope.** Anchored in the scope's work, following ripples outward; never fix the unrelated, not-ours or uncertain files without a human decision. The biggest risk is a shared tree.
 - **Read-only auditors; writers partitioned by file.** The main session briefs and triages; agents read and fix.
 - **Never commit without an explicit go;** never stash or rewrite history. Audit and release are separate jobs.
@@ -77,9 +80,9 @@ Sections, in order (Light uses the same ones, short): `## Start here` (goal and 
 - <finding id> · F×S=N[ · Pre-existing] · <product | checker> · <what> · <Filed | Fix requested by owner YYYY-MM-DD | Accepted by owner YYYY-MM-DD>
 ```
 
-**Checks:** each failed check gets one [failure-record](../implement/references/verification.md#failure-record) line. An `unknown` one stays in Open items until it is classified or the owner accepts it.
+**Checks:** each failed check gets one [failure-record](../implement/references/verification.md#failure-record) line. An `unknown` one stays in Open items until it is classified or the owner accepts it, which works once: the second time it appears, its cause is traced.
 
-**Closed** needs open items "none"; an outcome on every Unproven line; every Leftovers line FIXED with `Verified by` different from `Fixed by`, accepted open by the owner, or (checker only) filed as checker; and the owner's Phase 7 answer for each filed product item, unless the request said "no questions". Of these, `doc_check.py --kind findings` checks only each Unproven line's outcome, that every verdict other than FIXED has a Leftovers line, and how each Leftovers line closes. Check by hand: open items "none", no Unproven section or verdict line missing, and the owner's answer for each filed product item. `/end` archives closed files.
+**Closed** needs open items "none"; an outcome on every Unproven line; every Leftovers line FIXED with `Verified by` different from `Fixed by`, accepted open by the owner, or (checker only) filed as checker; and the owner's Phase 7 answer for each product item filed before that question, unless the request said "no questions". Of these, `doc_check.py --kind findings` checks only each Unproven line's outcome, that every verdict other than FIXED has a Leftovers line, and how each Leftovers line closes. Check by hand: open items "none", no Unproven section or verdict line missing, and the owner's Phase 7 answers as above. `/end` archives closed files.
 
 **Last write:** run the cold-start gate (`~/.agents/skills/handoff/references/cold-start-gate.md`) on the file at the end of Phase 7 and whenever an audit stops early; a Closed file needs only the doc check and the publish step.
 
@@ -101,7 +104,7 @@ Phases 0, 1 and 4 run in the main session; the rest go to agents when available,
 
 A tight map for blank agents, in the findings file:
 
-- What was built or changed, in which scope mode, and what the plan required.
+- What was built or changed, in which scope mode, and what the plan required. Every number the work claims about itself is listed as a requirement.
 - Which files were touched, **via edits and via shell** (scripts, moves, deletes, generators); in `range` mode the range's list, in `plan`/`roadmap` mode the doc's repos, commits and live targets. **This list is authoritative for ownership.**
 - Which systems the work plausibly touches (docs, configs, indexes, sibling files).
 - **Incident checklist:** when `~/.agents/local/workcycle.md` has a `work-audit incident checklist` section, read the file it names and copy in only the items whose trigger matches the diff or file list. No section: skip, and Coverage says "no incident checklist". (Item format and upkeep are in that file; an item is `<id> · Trigger · Check · Source`, added when the same miss has happened twice or the owner asks, and only if a diff can show its trigger; deleted once a script or hook enforces it.)
@@ -145,13 +148,15 @@ Deduplicate, discard false positives, confirm or correct each score, then sort:
 | Pre-existing, any score (a non-security checker item another fix depends on aside) | filed, marked `Pre-existing`; the owner chooses among the product ones in Phase 7 |
 | Pre-existing **security** | an owner question now: chosen, it joins this fix pass (in `report` mode, `## Fix queue`) and its line reads `Fix requested by owner YYYY-MM-DD`; declined, `Accepted by owner YYYY-MM-DD`; under "no questions" it stays `Filed`, listed first in the report and in `## Open items` |
 
+In `project` scope the two pre-existing rows follow [project scope](references/project-scope.md) step 7 instead.
+
 A filed finding whose fix another finding depends on is fixed with it, and the report says why. When that filed finding is a pre-existing product or security one, both wait for the owner's answer to it: chosen, they run Phases 5–6 together; not chosen (declined, or "no questions"), the dependent goes to `## Open items` as blocked by it, and the report says so.
 
 Review the threshold and the incident checklist after three audits: if nothing was filed, or the owner asked to fix most filed items, say so in the report.
 
 ### Phase 5: Fix pass
 
-Fixes go to the named implementer as ordinary repairs (stance §6 ladder), one writer per file; a sequential pass fixes one file at a time. **Fix agents never touch git** (no `add`, `stash` or `commit`). A filed checker item that another fix depends on, pre-existing or not, is fixed here with it, without a question, unless it is a pre-existing security one: that waits for the owner's answer (Phase 4). Any other pre-existing finding goes in only when the owner chose it, with any finding that waited on it; pre-existing findings keep their Origin and are not logged against the fixer.
+Fixes go to the named implementer as ordinary repairs (stance §6 ladder), one writer per file; a sequential pass fixes one file at a time. **Fix agents never touch git** (no `add`, `stash` or `commit`). Each fixed bug leaves a check, shown failing on that bug first ([regression guards](../implement/references/verification.md#allowed-automated-tests)). A filed checker item that another fix depends on, pre-existing or not, is fixed here with it, without a question, unless it is a pre-existing security one: that waits for the owner's answer (Phase 4). Any other pre-existing finding goes in only when the owner chose it, with any finding that waited on it; pre-existing findings keep their Origin and are not logged against the fixer.
 
 ### Phase 6: Re-verify
 
@@ -172,11 +177,11 @@ Product leftovers also go to `## Open items`, and the file stays Open until they
 
 - **Who closes a leftover:** the auditor, another reviewer the owner names, or the owner by accepting it as open. The fixer's own probes, suite runs or reading of the diff are implementation evidence and never close one.
 - **Class sweep, before any second fix:** for each product leftover the fixer first writes in Fixes whether it is an instance or a design flaw; the failure class in one line; every sibling it can name (other input forms, orderings, repeats, negations, empty cases). It fixes all of them in one pass and lists them for the auditor to probe. A design flaw is reported to the owner before any fix.
-- **Effort bump, once per audit:** when the first re-check marks a product item scoring 5+ PARTIAL, NOT FIXED, or NEW caused by a fix, the leftover fixes run one effort level higher on the same model (the next entry in that model's list from `route.py menu`). The owner gets one line, not a question: "Re-check 1 left N items; fixing at <model> <effort+1>". A coverage gap alone is not a trigger.
-  - Delegated fixer: relaunch its task at the raised effort with the leftovers, the class sweep and both reports.
-  - Session fixer (Chillin): hand the leftovers to one agent, same model, one level up, with a context packet. The session stays integration owner, leaves those files alone meanwhile, and re-runs acceptance.
+- **Effort bump, once per audit:** when the first re-check marks a product item scoring 5+ PARTIAL, NOT FIXED, or NEW caused by a fix, the leftover fixes run one effort level higher on the same model (the next entry in that model's list from `route.py menu`), never above `xhigh`; a fixer already at `xhigh` hands them to a fresh agent at `xhigh`. The owner gets one line, not a question: "Re-check 1 left N items; fixing at <model> <new effort>". A coverage gap alone is not a trigger.
+  - Delegated fixer: relaunch its task at that effort with the leftovers, the class sweep and both reports.
+  - Session fixer (Chillin): hand the leftovers to one agent, same model, at that effort, with a context packet. The session stays integration owner, leaves those files alone meanwhile, and re-runs acceptance.
   - Log it at close: `route.py log … --repaired-by fresh-helper --note "effort-bump <from>→<to>"`.
-- **No bump possible** (the fixer is at the model's top level, or `route.py` is unavailable): ask the owner with the four options above. When the same file or function produced leftovers twice, recommend "stop and redesign" and say why. A standing go to commit and push covers releasing verified work, not deciding what counts as verified.
+- **No bump possible** (the fixer runs above `xhigh`, or at the top of a model that stops below it, or `route.py` is unavailable): ask the owner with the four options above. When the same file or function produced leftovers twice, recommend "stop and redesign" and say why. A standing go to commit and push covers releasing verified work, not deciding what counts as verified.
 - **Engine coverage:** when the work has owner-approved scenarios, the re-check lists each code path the fixes changed against the scenario engines that cover it, and which were rerun after the fix. A covered path whose engine was not rerun is a NEW finding ("coverage gap"): rerun the engine. Its scenario counts as unproven until then.
 
 **Last look (product only).** Required once a product fix ran or any requirement is still unproven, and no product finding scoring 5+ is open. It asks one question: does the product do everything it was asked to do?
@@ -196,14 +201,14 @@ Product leftovers also go to `## Open items`, and the file stays Open until they
 
 Short summary: scope, depth and verdict; what was audited, fixed, and waiting on the owner; the findings file path. The fixed list is exactly the set the commit step picks up. End with "Clean — run the commit flow when ready" (the workspace's own flow), or the release result when a go was given. In `report` mode, end with the Fix queue count and `/work-audit fix <findings-file>`.
 
-**Filed items:** list all with their scores. Checker ones are listed only, never asked about (a pre-existing security one was asked in Phase 4). Items answered in Phase 4 are listed with that answer, not asked again. For the product ones not yet answered, ask one multi-select question: which to fix (none preselected; pre-existing ones scoring 5 or more first). Chosen ones, with any finding that waited on them, run Phases 5–6 (in `report` mode they join `## Fix queue`) and their lines read `Fix requested by owner YYYY-MM-DD`; the rest read `Accepted by owner YYYY-MM-DD`. Under "no questions" they stay `Filed` and the report says so.
+**Filed items:** list all with their scores. Checker ones are listed only, never asked about (a pre-existing security one was asked in Phase 4). Items answered in Phase 4 are listed with that answer, not asked again. For the product ones not yet answered, ask one multi-select question, after the last look so that everything found so far is in it: which to fix (none preselected; pre-existing ones scoring 5 or more first). Chosen ones, with any finding that waited on them, run Phases 5–6 (in `report` mode they join `## Fix queue`) and their lines read `Fix requested by owner YYYY-MM-DD`; the rest read `Accepted by owner YYYY-MM-DD`. Under "no questions" they stay `Filed` and the report says so. This question is asked once per audit: a pre-existing product item found after the answer stays `Filed` and is listed in the report (a security one still goes through Phase 4).
 
 **Coverage (required):** parallel or sequential; depth; lenses skipped; not-ours files left alone; rounds run; last look (who, result, or why not required); effort bump used (from → to); leftovers and who verified each; filed count, with checker items listed; judge files changed; checklist items matched (ids), or "no incident checklist".
 
 ## The 7 audit lenses
 
 1. **Plan fidelity** (Full): was everything in the plan built? What is missing or drifted? When the work builds from approved design decisions, compare the client-facing journey with them: a visible change they do not cover (a new control, label or interaction) is raised to the owner as a decision before release, never auto-fixed or silently kept ([mock to code → Approved decisions](../implement/references/mock-to-code.md#approved-decisions)).
-2. **Correctness & bugs:** broken logic, half-finished edits, wrong values, false claims. When the scope touches UI motion, also apply `animation-performance` and `review-animations` per the [motion skill map](../implement/references/ui-build/motion.md#skill-map); if they are not installed, apply the house rules there and say so.
+2. **Correctness & bugs:** broken logic, half-finished edits, wrong values, false claims, a new check never shown failing on the fault it names. When the scope touches UI motion, also apply `animation-performance` and `review-animations` per the [motion skill map](../implement/references/ui-build/motion.md#skill-map); if they are not installed, apply the house rules there and say so.
 3. **Ripple & contradictions:** did connected files (docs, `CLAUDE.md`/`AGENTS.md`/`master.md`, indexes, sibling configs) move with it? A stale reference elsewhere is a defect. So is a new file nothing refers to, or one that breaks the project's naming conventions.
 4. **Sequence simulation** (Full): walk every realistic usage path end to end. For UI or stateful work, first list the implicit states and transitions ([usability → hidden states](../implement/references/ui-build/usability.md#feedback--system-status)) and walk each.
 5. **Cleanup & clutter:** temp files, dead code, commented-out blocks, orphaned references, debug output.

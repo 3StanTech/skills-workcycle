@@ -37,7 +37,7 @@ Keep it short: skills hold the procedures, this file holds only your preferences
 
 - Prove a change the way a user would (browser, CLI or API on test data) and leave a repeatable
   artifact. Write automated tests only for rules with many edge cases, data/API contracts, or
-  cases I ask for.
+  cases I ask for. Every fixed bug leaves the simplest check that would have caught it.
 
 ## Planning
 
